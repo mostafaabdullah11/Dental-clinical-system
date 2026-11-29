@@ -8,15 +8,15 @@ namespace Clinic.IntegrationTests.Auth;
 /// <summary>AC-AUTH-001, AC-AUTH-002, AC-AUTH-003, AC-AUTH-004, AC-AUTH-008.</summary>
 public sealed class AccountTests(ApiFixture fixture)
 {
-    [Fact] // AC-AUTH-001
-    public async Task Exactly_three_application_roles_exist()
+    [Fact] // AC-AUTH-001; Owner decision 2026-11-03 adds MODERATOR (intake only)
+    public async Task Exactly_four_application_roles_exist()
     {
         var roles = await fixture.Database.ColumnAsync("SELECT name FROM identity.roles ORDER BY name");
-        Assert.Equal(["DOCTOR", "MANAGER", "SALES_RECEPTION"], roles);
+        Assert.Equal(["DOCTOR", "MANAGER", "MODERATOR", "SALES_RECEPTION"], roles);
     }
 
-    [Fact] // AC-AUTH-001 / AC-NEG-004: no ASSISTANT or PATIENT role can be stored
-    public async Task Roles_table_rejects_any_fourth_role()
+    [Fact] // AC-AUTH-001 / AC-NEG-004: no ASSISTANT or PATIENT role (or any other) can be stored
+    public async Task Roles_table_rejects_any_other_role()
     {
         foreach (var name in new[] { "ASSISTANT", "PATIENT", "ADMIN", "SUPERADMIN" })
         {

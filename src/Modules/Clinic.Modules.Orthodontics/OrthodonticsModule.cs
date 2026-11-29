@@ -25,11 +25,14 @@ namespace Clinic.Modules.Orthodontics;
 /// <summary>
 /// orthodontics.ortho_cases (M, A+): one per Orthodontics treatment case. <c>charge_id</c> stays NULL until Finance
 /// establishes the charge at Visit finalization (Task 4). Terms live only in <see cref="OrthoTermRevision"/>.
+/// Owner decision 2026-11-13: the Doctor may select several of upper arch / lower arch / appliance; <c>areas</c> holds every
+/// selected value (catalog order) and <c>area</c> stays the first of them, so earlier one-option rows and readers are unchanged.
 /// </summary>
 internal sealed class OrthoCase : IAuditable
 {
     public Guid TreatmentCaseId { get; init; }
     public required string Area { get; init; }
+    public string[] Areas { get; init; } = [];
     public string? ApplianceType { get; init; }
     public Guid? ChargeId { get; set; }
 }
@@ -54,21 +57,43 @@ internal sealed class OrthoTermRevision : IAuditable
 
 public static class OrthoAreas
 {
-    public static readonly IReadOnlyList<string> All = ["UpperArch", "LowerArch", "Appliance"];
+    public const string Appliance = "Appliance";
+
+    public static readonly IReadOnlyList<string> All = ["UpperArch", "LowerArch", Appliance];
+
+    /// <summary>The selection in catalog order: <c>areas</c> when sent, otherwise the single <c>area</c> (earlier clients).</summary>
+    public static IReadOnlyList<string> Selected(IReadOnlyList<string>? areas, string? area)
+    {
+        var chosen = areas is { Count: > 0 } ? areas : area is null ? [] : [area];
+        return All.Where(chosen.Contains).ToList();
+    }
+
+    /// <summary>At least one, each a known value, none repeated.</summary>
+    public static bool IsValid(IReadOnlyList<string>? areas, string? area)
+    {
+        var chosen = areas is { Count: > 0 } ? areas : area is null ? [] : [area];
+        return chosen.Count > 0 && chosen.All(All.Contains) && chosen.Distinct().Count() == chosen.Count;
+    }
 }
 
-public sealed record CreateOrthoCaseRequest(string Area, string? ApplianceType, decimal GrossTotalPrice, decimal DepositAmount, int NumberOfMonths);
+/// <summary>
+/// <c>Areas</c> = one or more of upper arch / lower arch / appliance for the one Orthodontics case (Owner decision 2026-11-13);
+/// <c>Area</c> is the earlier single-value member, still accepted on its own.
+/// </summary>
+public sealed record CreateOrthoCaseRequest(string? Area, string? ApplianceType, decimal GrossTotalPrice, decimal DepositAmount, int NumberOfMonths,
+    IReadOnlyList<string>? Areas = null);
 
 public sealed record OrthoTermsDto(int RevisionNumber, decimal GrossTotalPrice, decimal DepositAmount, int NumberOfMonths, DateTimeOffset EnteredAt);
 
 /// <summary>Task-3 view: the case and its stored terms. Charge and installments are established at finalization in Task 4.</summary>
-public sealed record OrthoCaseDto(Guid TreatmentCaseId, string Area, string? ApplianceType, OrthoTermsDto Terms, bool ChargeEstablished);
+public sealed record OrthoCaseDto(Guid TreatmentCaseId, string Area, IReadOnlyList<string> Areas, string? ApplianceType, OrthoTermsDto Terms,
+    bool ChargeEstablished);
 
 internal sealed class CreateOrthoCaseRequestValidator : AbstractValidator<CreateOrthoCaseRequest>
 {
     public CreateOrthoCaseRequestValidator()
     {
-        RuleFor(x => x.Area).Must(OrthoAreas.All.Contains).WithErrorCode(FieldErrorCodes.Invalid);
+        RuleFor(x => x).Must(x => OrthoAreas.IsValid(x.Areas, x.Area)).OverridePropertyName("areas").WithErrorCode(FieldErrorCodes.Invalid);
         RuleFor(x => x.ApplianceType).MaximumLength(200);
         RuleFor(x => x.GrossTotalPrice).GreaterThan(0).WithErrorCode(FieldErrorCodes.OutOfRange).TwoDecimals();
         RuleFor(x => x.DepositAmount).GreaterThanOrEqualTo(0).WithErrorCode(FieldErrorCodes.OutOfRange).TwoDecimals();
@@ -119,9 +144,14 @@ public static class OrthodonticsModule
         model.Entity<OrthoCase>(e =>
         {
             e.ToTable("ortho_cases", "orthodontics", t =>
-                t.HasCheckConstraint("ck_ortho_cases_appliance", "(area = 'Appliance') = (appliance_type IS NOT NULL)"));
+            {
+                t.HasCheckConstraint("ck_ortho_cases_appliance", "('Appliance' = ANY (areas)) = (appliance_type IS NOT NULL)");
+                t.HasCheckConstraint("ck_ortho_cases_areas",
+                    "cardinality(areas) >= 1 AND areas <@ ARRAY['UpperArch', 'LowerArch', 'Appliance']::text[] AND area = areas[1]");
+            });
             e.HasKey(x => x.TreatmentCaseId);
             e.Property(x => x.Area).HasMaxLength(20);
+            e.Property(x => x.Areas).HasColumnType("text[]");
             e.Property(x => x.ApplianceType).HasMaxLength(200);
             e.HasIndex(x => x.ChargeId).IsUnique().HasFilter("charge_id IS NOT NULL");
         });
@@ -173,11 +203,13 @@ public static class OrthodonticsModule
             throw AppException.Coded(422, "visit.finalized");
         }
 
-        var work = await clinical.CreateOrthoCaseAsync(visitId, own, body.Area, body.ApplianceType?.Trim(), body.GrossTotalPrice, ct);
+        // One case, one work item and one terms revision whatever is selected: the selection never multiplies charges or installments.
+        var areas = OrthoAreas.Selected(body.Areas, body.Area);
+        var work = await clinical.CreateOrthoCaseAsync(visitId, own, areas, body.ApplianceType?.Trim(), body.GrossTotalPrice, ct);
         var orthoCase = new OrthoCase
         {
-            TreatmentCaseId = work.TreatmentCaseId, Area = body.Area,
-            ApplianceType = body.Area == "Appliance" ? body.ApplianceType?.Trim() : null,
+            TreatmentCaseId = work.TreatmentCaseId, Area = areas[0], Areas = [.. areas],
+            ApplianceType = areas.Contains(OrthoAreas.Appliance) ? body.ApplianceType?.Trim() : null,
         };
         var terms = new OrthoTermRevision
         {
@@ -188,7 +220,7 @@ public static class OrthodonticsModule
         db.Set<OrthoCase>().Add(orthoCase);
         db.Set<OrthoTermRevision>().Add(terms);
         audit.Add(new AuditEvent("orthodontics.case.created", "orthodontics.ortho_cases", work.TreatmentCaseId.ToString(),
-            NewValue: new { body.Area, body.GrossTotalPrice, body.DepositAmount, body.NumberOfMonths }));
+            NewValue: new { areas, body.GrossTotalPrice, body.DepositAmount, body.NumberOfMonths }));
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return Results.Created($"/api/doctor/orthodontic-cases/{work.TreatmentCaseId}", ToDto(orthoCase, terms));
@@ -198,7 +230,7 @@ public static class OrthodonticsModule
     private static async Task<IResult> GetAsync(Guid id, OrthoViews views, CancellationToken ct) => Results.Ok(await views.ViewAsync(id, withAllocations: false, ct));
 
     private static OrthoCaseDto ToDto(OrthoCase o, OrthoTermRevision t) =>
-        new(o.TreatmentCaseId, o.Area, o.ApplianceType, new OrthoTermsDto(t.RevisionNumber, t.GrossTotalPrice, t.DepositAmount, t.NumberOfMonths, t.EnteredAt),
+        new(o.TreatmentCaseId, o.Area, o.Areas, o.ApplianceType, new OrthoTermsDto(t.RevisionNumber, t.GrossTotalPrice, t.DepositAmount, t.NumberOfMonths, t.EnteredAt),
             o.ChargeId is not null);
 }
 

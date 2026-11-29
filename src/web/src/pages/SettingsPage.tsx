@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '../api/client';
 import type { ManagerSettings } from '../api/types';
 import { ErrorBanner, Field } from '../components/Form';
+import { PageHeader } from '../components/ui';
 
 export function SettingsPage() {
   const [settings, setSettings] = useState<ManagerSettings | null>(null);
@@ -46,7 +47,7 @@ export function SettingsPage() {
 
   return (
     <section>
-      <h1>إعدادات العيادة</h1>
+      <PageHeader title="إعدادات العيادة" />
       <form className="card narrow" onSubmit={(e) => void submit(e)}>
         <ErrorBanner error={error} />
         {saved && <div className="ok">تم حفظ الإعدادات.</div>}

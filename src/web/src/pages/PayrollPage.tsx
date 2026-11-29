@@ -11,6 +11,8 @@ import type { ManagerAssistant } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { DoctorSelect } from '../components/Pickers';
 import { ErrorBanner } from '../components/Form';
+import { MonthBar } from '../components/MonthBar';
+import { PageHeader } from '../components/ui';
 import { SalesEmployeePicker } from '../components/SalesEmployeePicker';
 import { isDecimalText, toTwoDecimals } from '../lib/decimal';
 import { clinicToday } from '../lib/time';
@@ -50,20 +52,17 @@ export function PayrollPage() {
 
   return (
     <section>
-      <h1>الرواتب</h1>
-      <div className="inline">
-        <select
-          value={kind}
-          onChange={(e) => {
-            setKind(e.target.value as Kind);
-            setPerson('');
-          }}
-        >
-          <option value="doctors">الأطباء</option>
-          <option value="sales">المبيعات / الاستقبال</option>
-          <option value="assistants">المساعدون</option>
-        </select>
-        <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
+      <PageHeader title="الرواتب" lead="كشوف الشهر: مسودة، ثم اعتماد بعد انتهاء الشهر (لا تُعدَّل بعده)، ثم تسجيل الصرف." />
+      <div className="payroll-bar">
+        <nav className="tabs" aria-label="نوع الكشف">
+          {([['doctors', 'الأطباء'], ['sales', 'المبيعات / الاستقبال'], ['assistants', 'المساعدون']] as [Kind, string][]).map(([k, label]) => (
+            <button key={k} type="button" className={`tab${kind === k ? ' active' : ''}`} aria-current={kind === k ? 'page' : undefined}
+              onClick={() => { setKind(k); setPerson(''); }}>
+              {label}
+            </button>
+          ))}
+        </nav>
+        <MonthBar month={month} currentMonth={clinicToday(me?.clinicTimezone).slice(0, 7)} onMonth={setMonth} />
       </div>
       <ErrorBanner error={error ?? list.error} />
       <div className="card inline">

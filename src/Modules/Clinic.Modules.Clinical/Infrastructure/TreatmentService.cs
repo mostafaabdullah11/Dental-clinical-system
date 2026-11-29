@@ -59,7 +59,7 @@ internal sealed class TreatmentService(DbContext db, IAuditWriter audit, IClock 
                 StartedByDoctorId = visit.DoctorId,
                 Status = CaseStatuses.Active,
                 Teeth = (teeth ?? []).ToArray(),
-                Area = Clean(area),
+                Area = ProcedureCatalog.NormalizeArea(type, area),
                 Details = ProcedureCatalog.NormalizeDetails(type, teeth, details),
                 LabModelSnapshot = type.LabModel,
                 StartedAt = now,
@@ -114,7 +114,7 @@ internal sealed class TreatmentService(DbContext db, IAuditWriter audit, IClock 
 
         caseRow.Details = ProcedureCatalog.NormalizeDetails(type, teeth, details);
         caseRow.Teeth = (teeth ?? []).ToArray();
-        caseRow.Area = Clean(area);
+        caseRow.Area = ProcedureCatalog.NormalizeArea(type, area);
     }
 
     public async Task<TreatmentCase> SetCaseStatusAsync(Guid visitId, Guid caseId, string status, string? ifMatch, CancellationToken ct)
@@ -155,16 +155,14 @@ internal sealed class TreatmentService(DbContext db, IAuditWriter audit, IClock 
         await actor.EnsureCanWriteAsync(visit, ct);
         await RequireRecordAsync(visitId, caseId, ct);
         await RequireProcedureAsync(caseId, ProcedureCodes.RootCanal, ClinicalErrors.NotRootCanalCase, ct);
-        var step = await db.Set<TreatmentStep>().SingleOrDefaultAsync(s => s.TreatmentCaseId == caseId && s.StepCode == stepCode, ct);
+        // Owner decision 2026-11-01: Post & Core is no longer part of the workflow — it is never created or completed any more; rows recorded
+        // earlier stay as readable history (the step code and its CHECK value are kept).
+        var step = stepCode == StepCodes.PostAndCore
+            ? null
+            : await db.Set<TreatmentStep>().SingleOrDefaultAsync(s => s.TreatmentCaseId == caseId && s.StepCode == stepCode, ct);
         if (step is null)
         {
-            if (stepCode != StepCodes.PostAndCore)
-            {
-                throw AppException.NotFound();
-            }
-
-            step = new TreatmentStep { Id = Guid.CreateVersion7(), TreatmentCaseId = caseId, StepCode = stepCode, Status = StepStatuses.Pending };
-            db.Set<TreatmentStep>().Add(step);
+            throw AppException.NotFound();
         }
 
         if (step.Status == StepStatuses.Completed)
@@ -267,6 +265,4 @@ internal sealed class TreatmentService(DbContext db, IAuditWriter audit, IClock 
             throw AppException.Coded(422, error);
         }
     }
-
-    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

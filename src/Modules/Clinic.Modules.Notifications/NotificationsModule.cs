@@ -17,6 +17,7 @@ public static class NotificationsModule
     public static IServiceCollection AddNotificationsModule(this IServiceCollection services)
     {
         services.AddScoped<INotificationQueue, NotificationQueue>();
+        services.AddScoped<INotificationPublisher, NotificationPublisher>();
         services.AddScoped<INotificationDispatcher, NotificationDispatcher>();
         services.AddScoped<IOperationsHealthProbe, NotificationsHealthProbe>();
         services.TryAddScoped<INotificationSubjectReader, NoNotificationSubjects>();

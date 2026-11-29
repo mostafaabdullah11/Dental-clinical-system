@@ -1,6 +1,7 @@
 using Clinic.Modules.Identity.Contracts;
 using Clinic.Modules.Staff.Contracts;
 using Clinic.Modules.Staff.Features.Manager;
+using Clinic.Modules.Staff.Features.Moderator;
 using Clinic.Modules.Staff.Infrastructure;
 using FluentValidation;
 using Microsoft.AspNetCore.Routing;
@@ -37,4 +38,6 @@ public static class StaffModule
     public static void ConfigureModel(ModelBuilder model, bool task4 = true) => StaffModel.Configure(model, task4);
 
     public static void MapManagerEndpoints(RouteGroupBuilder manager) => StaffEndpoints.Map(manager);
+
+    public static void MapModeratorEndpoints(RouteGroupBuilder moderator) => ModeratorStaffEndpoints.Map(moderator);
 }

@@ -2,6 +2,7 @@ using Clinic.Modules.Patients.Contracts;
 using Clinic.Modules.Patients.Features;
 using Clinic.Modules.Patients.Features.Doctor;
 using Clinic.Modules.Patients.Features.Manager;
+using Clinic.Modules.Patients.Features.Moderator;
 using Clinic.Modules.Patients.Features.Sales;
 using Clinic.Modules.Patients.Features.Shared;
 using Clinic.Modules.Patients.Infrastructure;
@@ -25,12 +26,15 @@ public static class PatientsModule
         services.AddScoped<PatientRegistration>();
         services.AddScoped<IPatientRegistration>(sp => sp.GetRequiredService<PatientRegistration>());
         services.AddScoped<MedicalHistoryService>();
+        services.AddScoped<Features.Shared.PatientRegistrationFlow>();
         services.AddScoped<PatientPresentation>();
         services.AddScoped<IPatientDirectory, PatientDirectory>();
         services.AddScoped<Clinic.Modules.Patients.Contracts.Contact.IPatientContactDirectory, PatientContactDirectory>();
         services.AddScoped<Clinic.Modules.Patients.Contracts.Contact.IPatientAttributionSource, PatientAttributionSource>();
+        services.AddScoped<Clinic.Modules.Patients.Contracts.Contact.IPatientPhoneLookup, PatientPhoneLookup>();
         services.AddScoped<Clinic.Modules.Notifications.Contracts.INotificationSubjectReader, NotificationSubjectReader>();
         services.AddScoped<PatientContactViews>();
+        services.AddScoped<ISalesAudience, SalesAudience>();
 
         // Ports implemented by later modules; these technical defaults return "not available" / "no Visit".
         services.TryAddScoped<IPatientCreditBalanceReader, FinanceNotAvailableCreditReader>();
@@ -47,4 +51,6 @@ public static class PatientsModule
     public static void MapSalesEndpoints(RouteGroupBuilder sales) => SalesPatientEndpoints.Map(sales);
 
     public static void MapManagerEndpoints(RouteGroupBuilder manager) => ManagerPatientEndpoints.Map(manager);
+
+    public static void MapModeratorEndpoints(RouteGroupBuilder moderator) => ModeratorPatientEndpoints.Map(moderator);
 }

@@ -38,7 +38,10 @@ internal sealed class CreateReferralRequestValidator : AbstractValidator<CreateR
     }
 }
 
-/// <summary>FR-REF-001 / -002 (Doctor routes). Creating a referral enqueues New Doctor Referral in the same transaction.</summary>
+/// <summary>
+/// FR-REF-001 / -002 (Doctor routes). Creating a referral notifies every active Sales / Reception user in the same transaction —
+/// delivered in-app at once (Owner decision 2026-11-13), no longer waiting for the next dispatcher run.
+/// </summary>
 internal static class DoctorReferralEndpoints
 {
     public static void Map(RouteGroupBuilder doctor)
@@ -50,7 +53,7 @@ internal static class DoctorReferralEndpoints
     }
 
     private static async Task<IResult> CreateAsync(Guid visitId, CreateReferralRequest body, DbContext db, ICurrentStaff staff, IClinicalVisitAccess clinical,
-        IActiveSalesEmployeeDirectory activeSales, INotificationQueue notifications, IClinicSettings settings, IAuditWriter audit, IClock clock,
+        IActiveSalesEmployeeDirectory activeSales, INotificationPublisher notifications, IClinicSettings settings, IAuditWriter audit, IClock clock,
         IStaffDirectory names, CancellationToken ct)
     {
         var own = await staff.DoctorIdAsync(ct) ?? throw AppException.NotFound();
@@ -71,13 +74,13 @@ internal static class DoctorReferralEndpoints
         db.Set<Referral>().Add(referral);
         await db.SaveChangesAsync(ct);
 
-        // FR-NOTIF-006: New Doctor Referral to every active Sales / Reception user, in the source transaction.
+        // FR-NOTIF-006: New Doctor Referral to every active Sales / Reception user, in the source transaction. The row holds ids only:
+        // the referral's reason and the Doctor's notes never travel in a notification.
         var today = await settings.GetClinicTodayAsync(now, ct);
-        foreach (var recipient in await activeSales.GetActiveAsync(ct))
-        {
-            await notifications.EnqueueAsync(new NotificationRequest(NotificationTypes.NewDoctorReferral, recipient.UserId, Roles.SalesReception, visit.PatientId,
-                NotificationEntityTypes.Referral, referral.Id, today, now), ct);
-        }
+        await notifications.PublishAsync(
+            new OperationalEvent(NotificationTypes.NewDoctorReferral, visit.PatientId, NotificationEntityTypes.Referral, referral.Id,
+                today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)),
+            (await activeSales.GetActiveAsync(ct)).Select(r => r.UserId), ct);
 
         await transaction.CommitAsync(ct);
         var doctorNames = await names.DoctorNamesAsync([own], ct);

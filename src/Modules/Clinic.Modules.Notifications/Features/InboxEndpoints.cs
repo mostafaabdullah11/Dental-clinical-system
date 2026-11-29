@@ -21,8 +21,8 @@ public sealed record InboxItemDto(
 public sealed record UnreadCountDto(int Count);
 
 /// <summary>
-/// FR-NOTIF-007: the principal's Sent notifications, unread count, mark one / all read. Sales and Manager only:
-/// Doctors hold no <c>Notifications.Read.Own</c> key (403). Another user's notification is a 404.
+/// FR-NOTIF-007: the principal's Sent notifications, unread count, mark one / all read, and the live figure / stream (Owner decision
+/// 2026-11-13). Sales and Manager only: Doctors hold no <c>Notifications.Read.Own</c> key (403). Another user's notification is a 404.
 /// </summary>
 internal static class InboxEndpoints
 {
@@ -33,7 +33,14 @@ internal static class InboxEndpoints
         me.MapGet("/unread-count", UnreadAsync).RequirePermission(PermissionKeys.NotificationsReadOwn).Produces<UnreadCountDto>();
         me.MapPatch("/{id:guid}/read", ReadOneAsync).RequirePermission(PermissionKeys.NotificationsReadOwn);
         me.MapPost("/read-all", ReadAllAsync).RequirePermission(PermissionKeys.NotificationsReadOwn);
+        me.MapGet("/live", LiveAsync).RequirePermission(PermissionKeys.NotificationsReadOwn).DoesNotExtendSession().Produces<InboxLiveDto>();
+        me.MapGet("/stream", InboxStream.RunAsync).RequirePermission(PermissionKeys.NotificationsReadOwn).DoesNotExtendSession()
+            .Produces(StatusCodes.Status200OK, contentType: "text/event-stream");
     }
+
+    /// <summary>The same figure the live stream pushes, as a plain read (first paint, and browsers without a stream).</summary>
+    private static async Task<IResult> LiveAsync(ICurrentActor actor, DbContext db, CancellationToken ct) =>
+        Results.Ok(await InboxStream.SnapshotAsync(db, actor.UserId, ct));
 
     private static async Task<IResult> ListAsync(int? page, int? pageSize, ICurrentActor actor, DbContext db,
         INotificationSubjectReader subjects, CancellationToken ct)

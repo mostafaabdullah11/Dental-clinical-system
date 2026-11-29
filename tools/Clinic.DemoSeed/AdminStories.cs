@@ -3,13 +3,16 @@ using System.Text.Json;
 namespace Clinic.DemoSeed;
 
 /// <summary>
-/// The Manager's back office: operational expenses (the 11 categories), attendance for Assistants and Sales, approved Assistant
+/// The Manager's back office: operational expenses (the clinic's operating-cost categories), attendance for Assistants and Sales, approved Assistant
 /// overtime, and last month's payroll through the real draft → adjust → finalize → paid lifecycle.
 /// </summary>
 internal static class AdminStories
 {
-    private const string Water = "مياه", Electricity = "كهرباء", Rent = "إيجار", Internet = "إنترنت", Maintenance = "صيانة", Cleaning = "نظافة",
-        Office = "أدوات مكتبية", Medical = "خامات / مستلزمات طبية", Marketing = "تسويق", Transport = "مواصلات", Petty = "نثريات / متفرقات";
+    // The clinic's operating-cost categories (Owner decision 2026-11-01): broad classes; the item itself is the description.
+    private const string Water = "مياه", Electricity = "كهرباء", Rent = "إيجار", Internet = "إنترنت واتصالات", Maintenance = "صيانة وإصلاح",
+        Cleaning = "نظافة", Office = "أدوات مكتبية ومطبوعات", Medical = "مستلزمات طبية", Marketing = "تسويق وإعلانات", Transport = "نقل وشحن",
+        Hospitality = "ضيافة ومشروبات", Fillings = "مواد حشو", Sterilization = "مواد تعقيم ومكافحة العدوى", Medicines = "أدوية",
+        Painkillers = "مسكنات", Gas = "غاز";
 
     public static void Register(Plan plan, World w)
     {
@@ -43,15 +46,15 @@ internal static class AdminStories
                 (3, Internet, "اشتراك الإنترنت الشهري", "450.00", "Visa", "شركة الاتصالات"),
                 (5, Electricity, "فاتورة الكهرباء", "1380.00", "Cash", null),
                 (6, Water, "فاتورة المياه", "210.00", "Cash", null),
-                (7, Medical, "مستلزمات حشو وتخدير", "2750.00", "Cash", "شركة المستلزمات الطبية"),
+                (7, Fillings, "Composite Syringes", "2750.00", "Cash", "شركة المستلزمات الطبية"),
                 (9, Cleaning, "خدمة النظافة الأسبوعية", "600.00", "Cash", null),
-                (11, Maintenance, "صيانة جهاز الأشعة السطحي للتعقيم", "800.00", "Cash", "فني الصيانة"),
+                (11, Maintenance, "صيانة كرسي الأسنان رقم 2", "800.00", "Cash", "فني الصيانة"),
                 (13, Marketing, "إعلان ممول على وسائل التواصل", "1500.00", "Visa", null),
                 (15, Office, "ورق وطابعة وأدوات مكتبية", "380.00", "Cash", null),
-                (17, Transport, "مصاريف انتقال ونقل عينات المعمل", "260.00", "Cash", null),
-                (19, Medical, "قفازات وكمامات ومعقمات", "1150.00", "Cash", "شركة المستلزمات الطبية"),
-                (21, Cleaning, "مواد تنظيف وتعقيم", "340.00", "Cash", null),
-                (24, Petty, "ضيافة ونثريات متنوعة", "190.00", "Cash", null),
+                (17, Transport, "نقل عينات المعمل", "260.00", "Cash", null),
+                (19, Medical, "جوانتيات لاتكس وكمامات", "1150.00", "Cash", "شركة المستلزمات الطبية"),
+                (21, Sterilization, "أكياس تعقيم ومواد تطهير", "340.00", "Cash", null),
+                (24, Hospitality, "ضيافة ومشروبات للمرضى", "190.00", "Cash", null),
             };
             foreach (var item in items)
             {
@@ -73,13 +76,13 @@ internal static class AdminStories
             }
         }
 
-        // Sales / Reception may record only the two operational categories (Materials / Petty).
+        // Sales / Reception records the day's operating costs in any of the clinic's categories.
         foreach (var (ago, key, category, spec, amount) in new[]
                  {
-                     (20, "demo", Medical, "قفازات وكمامات", "350.00"),
-                     (13, "two", Petty, "مشروبات للضيافة", "120.00"),
-                     (7, "demo", Medical, "خيوط جراحية ومواد تعقيم", "620.00"),
-                     (2, "two", Petty, "أدوات صغيرة متنوعة", "85.00"),
+                     (20, "demo", Medicines, "بنج أسنان", "350.00"),
+                     (13, "two", Gas, "تعبئة غاز", "120.00"),
+                     (7, "demo", Sterilization, "أكياس تعقيم 200 قطعة", "620.00"),
+                     (2, "two", Painkillers, "Brufen 400 mg", "85.00"),
                  })
         {
             plan.At(w.Time.Ago(ago, 15, 40), $"sales expense {spec}", async () =>

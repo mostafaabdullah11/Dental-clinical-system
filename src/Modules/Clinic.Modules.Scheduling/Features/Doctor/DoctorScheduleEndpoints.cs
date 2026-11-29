@@ -46,6 +46,10 @@ internal static class DoctorScheduleEndpoints
     {
         doctor.MapGet("/appointments", AppointmentsAsync).RequirePermission(PermissionKeys.SchedulingAppointmentsViewOwn).Produces<List<DoctorAppointmentDto>>();
         doctor.MapGet("/queue", QueueAsync).RequirePermission(PermissionKeys.SchedulingQueueReadOwn).Produces<List<DoctorQueueItemDto>>();
+        doctor.MapGet("/today", TodayAsync).RequirePermission(PermissionKeys.SchedulingQueueReadOwn, PermissionKeys.SchedulingAppointmentsViewOwn)
+            .Produces<DoctorTodayDto>();
+        doctor.MapGet("/today/stream", DoctorDayStream.RunAsync).RequirePermission(PermissionKeys.SchedulingQueueReadOwn, PermissionKeys.SchedulingAppointmentsViewOwn)
+            .DoesNotExtendSession().Produces(StatusCodes.Status200OK, contentType: "text/event-stream");
         doctor.MapGet("/schedule", ScheduleAsync).RequirePermission(PermissionKeys.SchedulingAvailabilityViewOwn).Produces<DoctorScheduleDto>();
         doctor.MapPost("/appointments/{id:guid}/reschedule", RescheduleAsync).RequirePermission(PermissionKeys.SchedulingAppointmentsRescheduleOwnFollowUp)
             .Produces<DoctorAppointmentDto>(StatusCodes.Status201Created).Validate<DoctorRescheduleRequest>();
@@ -61,32 +65,29 @@ internal static class DoctorScheduleEndpoints
     }
 
     /// <summary>Derived on read: own appointments of today with a live arrival, still Scheduled / Confirmed, by arrival time.</summary>
-    private static async Task<IResult> QueueAsync(ICurrentStaff staff, DbContext db, ClinicCalendar calendar, IPatientDirectory patients, CancellationToken ct)
+    private static async Task<IResult> QueueAsync(ICurrentStaff staff, DoctorDayViews day, CancellationToken ct)
     {
         var own = await staff.DoctorIdAsync(ct) ?? throw AppException.NotFound();
-        var today = await calendar.TodayAsync(ct);
-        var dayStart = await calendar.StartOfDayAsync(today, ct);
-        var dayEnd = await calendar.StartOfDayAsync(today.AddDays(1), ct);
-        var rows = await (from a in db.Set<Appointment>().AsNoTracking()
-                          join r in db.Set<AppointmentArrival>().AsNoTracking() on a.Id equals r.AppointmentId
-                          where a.DoctorId == own && r.VoidedAt == null && a.StartAt >= dayStart && a.StartAt < dayEnd
-                                && (a.Status == AppointmentStatuses.Scheduled || a.Status == AppointmentStatuses.Confirmed)
-                          orderby r.ArrivedAt
-                          select new { a.Id, a.PatientId, a.Reason, a.StartAt, a.DurationMinutes, r.ArrivedAt }).ToListAsync(ct);
-        var refs = await patients.FindClinicalManyAsync(rows.Select(r => r.PatientId), ct);
-        return Results.Ok(rows.Select(r => new DoctorQueueItemDto(r.Id, DoctorAppointmentViews.Ref(r.PatientId, refs), r.Reason, r.StartAt,
-            r.DurationMinutes, r.ArrivedAt)).ToList());
+        return Results.Ok(await day.QueueAsync(own, ct));
     }
 
+    private static async Task<IResult> TodayAsync(ICurrentStaff staff, DoctorDayViews day, CancellationToken ct)
+    {
+        var own = await staff.DoctorIdAsync(ct) ?? throw AppException.NotFound();
+        return Results.Ok(await day.SnapshotAsync(own, staff.UserId, ct));
+    }
+
+    /// <summary>Read-only for the Doctor (Owner decision 2026-10-31): the Manager defines and changes the working schedule.</summary>
     private static async Task<IResult> ScheduleAsync(DateOnly weekStart, ICurrentStaff staff, DbContext db, AvailabilityService availability,
         ClinicCalendar calendar, DoctorAppointmentViews views, CancellationToken ct)
     {
         var own = await staff.DoctorIdAsync(ct) ?? throw AppException.NotFound();
-        var ranges = await availability.PublishedRangesAsync(own, weekStart, weekStart.AddDays(6), ct);
+        var ranges = await availability.EffectiveRangesAsync(own, weekStart, weekStart.AddDays(6), ct);
+        var standing = await availability.GetWorkingScheduleAsync(own, ct);
         var from = await calendar.StartOfDayAsync(weekStart, ct);
         var to = await calendar.StartOfDayAsync(weekStart.AddDays(7), ct);
         var rows = await db.Set<Appointment>().AsNoTracking().Where(a => a.DoctorId == own).Between(from, to).OrderBy(a => a.StartAt).ToListAsync(ct);
-        return Results.Ok(new DoctorScheduleDto(weekStart, ranges.Count > 0, ranges, await views.ProjectAsync(rows, staff.UserId, ct)));
+        return Results.Ok(new DoctorScheduleDto(weekStart, ranges.Count > 0, ranges, await views.ProjectAsync(rows, staff.UserId, ct), standing.Ranges));
     }
 
     /// <summary>FR-SCH-008: only a follow-up this Doctor created and still open; the new appointment keeps the same Doctor.</summary>

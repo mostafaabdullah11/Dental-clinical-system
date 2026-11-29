@@ -18,7 +18,7 @@ namespace Clinic.IntegrationTests.Platform;
 /// </summary>
 public sealed partial class AuthorizationMatrixTests(ApiFixture fixture)
 {
-    private static readonly string[] RoleNames = ["MANAGER", "DOCTOR", "SALES_RECEPTION"];
+    private static readonly string[] RoleNames = ["MANAGER", "DOCTOR", "SALES_RECEPTION", "MODERATOR"];
 
     [GeneratedRegex("{[^}]+}")]
     private static partial Regex Parameter();
@@ -48,8 +48,12 @@ public sealed partial class AuthorizationMatrixTests(ApiFixture fixture)
         var sales = await fixture.CreateSalesAsync(manager);
         using var doctorClient = await fixture.LoginAsync(doctor.UserName);
         using var salesClient = await fixture.LoginAsync(sales.UserName);
+        using var moderatorClient = await fixture.LoginAsync((await fixture.CreateModeratorAsync(manager)).UserName);
         using var anonymous = fixture.Factory.CreateApiClient();
-        var clients = new Dictionary<string, ApiClient> { ["MANAGER"] = manager, ["DOCTOR"] = doctorClient, ["SALES_RECEPTION"] = salesClient };
+        var clients = new Dictionary<string, ApiClient>
+        {
+            ["MANAGER"] = manager, ["DOCTOR"] = doctorClient, ["SALES_RECEPTION"] = salesClient, ["MODERATOR"] = moderatorClient,
+        };
 
         var failures = new List<string>();
         var matrix = new StringBuilder();
@@ -107,8 +111,10 @@ public sealed partial class AuthorizationMatrixTests(ApiFixture fixture)
                 .AppendLine()
                 .AppendLine($"Routes: {routes.Count}. Anonymous routes are the six-item allow-list; authenticated-only routes are `/api/me`, logout and change-password.")
                 .AppendLine()
-                .AppendLine("| Method | Route | Permission key(s) | Manager | Doctor | Sales / Reception |")
-                .AppendLine("|---|---|---|---|---|---|")
+                .AppendLine("Moderator (Owner decision 2026-11-03): creates Leads / direct Patients and assigns them to Sales. No other operational access.")
+                .AppendLine()
+                .AppendLine("| Method | Route | Permission key(s) | Manager | Doctor | Sales / Reception | Moderator |")
+                .AppendLine("|---|---|---|---|---|---|---|")
                 .Append(matrix);
             var path = Path.Combine(MigrationSafetyTests.RepositoryRoot(), "docs", "security", "ENDPOINT_ROLE_MATRIX.md");
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);

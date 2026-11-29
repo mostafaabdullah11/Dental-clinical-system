@@ -22,6 +22,9 @@ public sealed record AllocationsReversed(IReadOnlyList<ReversedAllocation> Alloc
 public interface IOrthoChargeRegistry
 {
     Task<bool> IsOrthoChargeAsync(Guid chargeId, CancellationToken cancellationToken);
+
+    /// <summary>The ortho charges among <paramref name="chargeIds"/>, in one query (the Sales remaining balances are split by it).</summary>
+    Task<IReadOnlySet<Guid>> OrthoChargeIdsAsync(IReadOnlyCollection<Guid> chargeIds, CancellationToken cancellationToken);
 }
 
 /// <summary>Called only by the Orthodontics terms-edit command (+Δ OrthoTermsChange, FINANCE_DESIGN.md §13).</summary>
@@ -67,4 +70,11 @@ public interface IPayrollLedgerSource
 
     /// <summary>Net allocations (all charge kinds, T3) with allocated_at in [from, to), including reversals.</summary>
     Task<IReadOnlyList<AllocationForCommission>> AllocationsAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The same rows for the given patients with allocated_at before <paramref name="before"/>: money collected before a patient first
+    /// came to the clinic, which becomes commissionable in the month of that first presence (Owner decision 2026-11-13).
+    /// </summary>
+    Task<IReadOnlyList<AllocationForCommission>> AllocationsBeforeAsync(IReadOnlyCollection<Guid> patientIds, DateTimeOffset before,
+        CancellationToken cancellationToken);
 }

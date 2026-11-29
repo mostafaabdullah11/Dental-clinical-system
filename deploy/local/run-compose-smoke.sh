@@ -10,12 +10,22 @@ trap '"${DC[@]}" --profile migrate --profile backup down -v --remove-orphans >/d
 step() { printf '\n== %s\n' "$*"; }
 
 [[ -f deploy/local/.env ]] || bash deploy/local/generate-secrets.sh
+step "secret files readable only by their owner and their container's UID"
+bash deploy/local/grant-secret-access.sh   # also repairs secrets generated before the grants existed (idempotent)
+if [[ "$(uname -s)" == Linux ]]; then
+  acl="$(getfacl --omit-header deploy/local/secrets/*)"   # captured first: piping into a quiet grep under pipefail can die of SIGPIPE
+  ! grep -Eq '^(group|other)::r' <<<"$acl" || { echo "a secret file is group / world readable"; exit 1; }
+fi
 step "build images";              "${DC[@]}" --profile migrate --profile backup build
 step "start postgres";            "${DC[@]}" up -d --wait postgres
 step "migrate (first run)";       "${DC[@]}" --profile migrate run --rm migrator
-step "migrate again (no-op)";     "${DC[@]}" --profile migrate run --rm migrator | tee /dev/stderr | grep -q "No pending migration (no-op)."
+# Captured, then checked: piping into a quiet grep let grep exit at the first line while the migrator still printed "Done. …",
+# so tee died of SIGPIPE (141) and pipefail ended the smoke silently. The migrator prints migration ids / counts only.
+step "migrate again (no-op)";     again="$("${DC[@]}" --profile migrate run --rm migrator)"; printf '%s\n' "$again"
+grep -qx "No pending migration (no-op)." <<<"$again" || { echo "the second migrator run was not a no-op"; exit 1; }
 step "start web, api, worker";    "${DC[@]}" up -d --wait web api worker
-step "read-only smoke";           bash deploy/scripts/smoke.sh https://localhost:8443 --insecure
+# Plain HTTP is published on 8080 here (docker-compose.local.yml), not on the HTTPS port smoke.sh would otherwise derive.
+step "read-only smoke";           SMOKE_HTTP_BASE=http://localhost:8080 bash deploy/scripts/smoke.sh https://localhost:8443 --insecure
 
 step "secret mounts per container"
 mounts() { docker inspect -f '{{range .Mounts}}{{.Destination}} {{end}}' "$("${DC[@]}" ps -q "$1")"; }

@@ -107,16 +107,19 @@ public sealed class PayrollFlowTests(ApiFixture fixture)
                 $"UPDATE payroll.doctor_payrolls SET final_amount = 1 WHERE id = '{doctorDraft.Id()}'", "clinic_app"));
             await Http.ProblemAsync(await manager.PostAsync("/api/manager/payroll/doctors/drafts", new { doctorId = w.Doctor.StaffId, month }), HttpStatusCode.Conflict);
 
-            // Each person reads only their own payroll; Sales has no Doctor payroll access and vice versa.
+            // Neither the Doctor nor Sales / Reception has a payroll self-view (Owner decisions 2026-10-31 / 2026-11-01): the Manager reads
+            // every payroll — the Doctor's and the Sales employees'.
             using var doctorSession = await fixture.LoginAsync(w.Doctor.UserName);
-            var own = await Http.JsonAsync(await doctorSession.GetAsync("/api/doctor/me/payroll"));
-            Assert.Contains(doctorDraft.Id().ToString(), own.GetRawText());
+            await Http.ProblemAsync(await doctorSession.GetAsync("/api/doctor/me/payroll"), HttpStatusCode.NotFound);
+            Assert.Contains(doctorDraft.Id().ToString(), (await Http.JsonAsync(await manager.GetAsync($"/api/manager/payroll/doctors?month={month}"))).GetRawText());
             await Http.ProblemAsync(await doctorSession.GetAsync("/api/manager/payroll/sales"), HttpStatusCode.Forbidden);
             using var salesSession = await fixture.LoginAsync(w.Sales.UserName);
-            var ownSales = await Http.JsonAsync(await salesSession.GetAsync("/api/sales/me/payroll"));
-            Assert.Contains(salesDraft.Id().ToString(), ownSales.GetRawText());
-            Assert.DoesNotContain(s2Payroll.Id().ToString(), ownSales.GetRawText());
-            await Http.ProblemAsync(await salesSession.GetAsync("/api/doctor/me/payroll"), HttpStatusCode.Forbidden);
+            await Http.ProblemAsync(await salesSession.GetAsync("/api/sales/me/payroll"), HttpStatusCode.NotFound);
+            await Http.ProblemAsync(await salesSession.GetAsync("/api/doctor/me/payroll"), HttpStatusCode.NotFound);
+            await Http.ProblemAsync(await salesSession.GetAsync("/api/manager/payroll/sales"), HttpStatusCode.Forbidden);
+            var salesPayrolls = (await Http.JsonAsync(await manager.GetAsync($"/api/manager/payroll/sales?month={month}"))).GetRawText();
+            Assert.Contains(salesDraft.Id().ToString(), salesPayrolls);
+            Assert.Contains(s2Payroll.Id().ToString(), salesPayrolls);
         }
         finally
         {

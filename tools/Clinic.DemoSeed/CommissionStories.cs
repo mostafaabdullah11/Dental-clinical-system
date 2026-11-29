@@ -21,7 +21,7 @@ internal static class CommissionStories
         {
             var index = patient;
             var salesKey = PatientStories.SalesFor(index);
-            plan.At(first.AddMinutes(k++), $"collect on lead-sourced patient {index}", async () =>
+            w.PatientStep(plan, first.AddMinutes(k++), $"collect on lead-sourced patient {index}", async () =>
             {
                 var sales = w.SalesSession(salesKey);
                 var balance = await sales.GetAsync($"/api/sales/patients/{w.Patients[index].Id}/balance");
@@ -41,7 +41,7 @@ internal static class CommissionStories
                 });
                 w.Bump("payments");
                 w.Bump("collections after the commission rates took effect");
-            });
+            }, index);
         }
 
         // A Draft for the current month: its commission items come from the collections above (a Draft can be created before month end).

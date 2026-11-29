@@ -137,7 +137,7 @@ internal sealed class DoctorClinicalViews(DbContext db, IPatientDirectory patien
     }
 
     private static CaseSummaryDto Summary(CaseRow c, IReadOnlyDictionary<Guid, string> names) =>
-        new(c.Id, c.Code, c.Name, c.Status, c.Teeth, c.Area, JsonDocument.Parse(c.Details).RootElement.Clone(), c.LabModel,
+        new(c.Id, c.Code, ProcedureDisplayNames.For(c.Code, c.Name), c.Status, c.Teeth, c.Area, JsonDocument.Parse(c.Details).RootElement.Clone(), c.LabModel,
             Doctor(c.StartedByDoctorId, names), c.StartedAt, c.CompletedAt, ETags.Format(c.RowVersion));
 
     public static ClinicalDoctorRefDto Doctor(Guid id, IReadOnlyDictionary<Guid, string> names) => new(id, names.GetValueOrDefault(id) ?? string.Empty);

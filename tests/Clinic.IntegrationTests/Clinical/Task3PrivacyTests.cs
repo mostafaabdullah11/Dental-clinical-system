@@ -197,11 +197,10 @@ public sealed class Task3PrivacyTests(ApiFixture fixture)
             Assert.DoesNotContain(token, doctorDoc);
         }
 
-        // FR-FIN own work: the Doctor's own percentage appears only on the Doctor's own-work DTO (Finance.OwnWork.Read), never on a
-        // clinical or patient schema.
+        // The Doctor's own-work finance was removed (Owner decision 2026-10-31): no schema of the Doctor document carries a percentage.
         var doctorSchemas = JsonDocument.Parse(doctorDoc).RootElement.GetProperty("components").GetProperty("schemas").EnumerateObject()
             .Where(s => s.Value.TryGetProperty("properties", out var props) && props.TryGetProperty("doctorPercentage", out _)).Select(s => s.Name).ToList();
-        Assert.Equal(["DoctorOwnWorkDto"], doctorSchemas);
+        Assert.Empty(doctorSchemas);
 
         foreach (var token in new[] { "\"clinicalNotes\"", "\"medicationName\"", "\"lengthMm\"", "\"teeth\"", "\"doctorPercentageSnapshot\"", "/api/doctor/",
                      "\"doctorPercentage\"", "\"doctorShare\"", "\"clinicShare\"", "\"labAmount\"", "\"entitlement\"", "\"labPercentage\"" })

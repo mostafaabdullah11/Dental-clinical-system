@@ -1,6 +1,11 @@
 namespace Clinic.Modules.Notifications.Contracts;
 
-/// <summary>The seven confirmed notification types (FR-NOTIF-001). No other type exists.</summary>
+/// <summary>
+/// The notification types. The first seven are the planned reminders of FR-NOTIF-001. Owner decision 2026-11-13 adds the operational
+/// events Sales / Reception hears about as they happen (<see cref="Operational"/>): a Lead or patient assigned to them, a Lead moved
+/// away, changed or converted by someone else, an appointment booked / rescheduled / cancelled by someone else, a Doctor's next
+/// appointment, a Doctor's working-hours change and a finalized Visit that leaves a balance to collect. No other type exists.
+/// </summary>
 public static class NotificationTypes
 {
     public const string AppointmentTomorrow = "AppointmentTomorrow";
@@ -11,10 +16,29 @@ public static class NotificationTypes
     public const string PendingFollowUp = "PendingFollowUp";
     public const string FeedbackRequestPending = "FeedbackRequestPending";
 
+    public const string LeadAssigned = "LeadAssigned";
+    public const string LeadReassignedAway = "LeadReassignedAway";
+    public const string LeadUpdated = "LeadUpdated";
+    public const string LeadConverted = "LeadConverted";
+    public const string PatientAssigned = "PatientAssigned";
+    public const string AppointmentBooked = "AppointmentBooked";
+    public const string AppointmentRescheduled = "AppointmentRescheduled";
+    public const string AppointmentCancelled = "AppointmentCancelled";
+    public const string DoctorNextAppointment = "DoctorNextAppointment";
+    public const string DoctorScheduleChanged = "DoctorScheduleChanged";
+    public const string PatientBalanceDue = "PatientBalanceDue";
+
+    /// <summary>The operational events (Owner decision 2026-11-13), delivered in-app at once through <see cref="INotificationPublisher"/>.</summary>
+    public static readonly IReadOnlyList<string> Operational =
+    [
+        LeadAssigned, LeadReassignedAway, LeadUpdated, LeadConverted, PatientAssigned, AppointmentBooked, AppointmentRescheduled,
+        AppointmentCancelled, DoctorNextAppointment, DoctorScheduleChanged, PatientBalanceDue,
+    ];
+
     public static readonly IReadOnlyList<string> All =
     [
         AppointmentTomorrow, ImplantFollowUpTomorrow, OrthodonticInstallmentDueTomorrow, NewDoctorReferral,
-        OutstandingPaymentFollowUp, PendingFollowUp, FeedbackRequestPending,
+        OutstandingPaymentFollowUp, PendingFollowUp, FeedbackRequestPending, .. Operational,
     ];
 }
 
@@ -61,7 +85,28 @@ public interface INotificationQueue
     Task<int> CancelPendingAsync(string relatedEntityType, Guid relatedEntityId, CancellationToken cancellationToken);
 }
 
-/// <summary>The related-entity discriminators used by the Task-3 sources.</summary>
+/// <summary>
+/// An event that just happened, told to the Sales / Reception users it concerns (Owner decision 2026-11-13). The row holds ids only —
+/// never a name, a phone, a clinical value, a cost or a payroll figure — and the inbox renders it under the reader's own permissions.
+/// </summary>
+/// <param name="Occurrence">
+/// What makes this occurrence unique for one entity (for example a date, or the time of a change): the same type, entity and
+/// occurrence is stored once per recipient, so a retried request or a repeated save never notifies twice.
+/// </param>
+public sealed record OperationalEvent(string NotificationType, Guid? PatientId, string RelatedEntityType, Guid RelatedEntityId, string Occurrence);
+
+/// <summary>
+/// Immediate in-app delivery of an <see cref="OperationalEvent"/>: one Sent row per recipient, written in the caller's transaction (a
+/// rolled-back change leaves no notification) and duplicate-safe through the dedupe key. Online recipients see it within seconds on
+/// their live inbox stream; offline recipients find it at their next sign-in. No Worker is involved.
+/// </summary>
+public interface INotificationPublisher
+{
+    /// <summary>Returns the number of recipients newly notified (a recipient already told about this occurrence is skipped).</summary>
+    Task<int> PublishAsync(OperationalEvent operationalEvent, IEnumerable<Guid> recipientUserIds, CancellationToken cancellationToken);
+}
+
+/// <summary>The related-entity discriminators of notification sources.</summary>
 public static class NotificationEntityTypes
 {
     public const string Appointment = "Appointment";
@@ -69,6 +114,10 @@ public static class NotificationEntityTypes
     public const string Referral = "Referral";
     public const string FeedbackRequest = "FeedbackRequest";
     public const string OrthoInstallment = "OrthoInstallment";
+    public const string Lead = "Lead";
+    public const string Patient = "Patient";
+    public const string Doctor = "Doctor";
+    public const string Visit = "Visit";
 }
 
 /// <summary>

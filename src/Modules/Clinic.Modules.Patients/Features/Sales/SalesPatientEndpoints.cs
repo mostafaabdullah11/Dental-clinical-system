@@ -6,6 +6,7 @@ using Clinic.Modules.Patients.Features.Shared;
 using Clinic.Modules.Patients.Infrastructure;
 using Clinic.Modules.Patients.Infrastructure.Contact;
 using Clinic.Modules.Patients.Infrastructure.MedicalHistory;
+using Clinic.Modules.Staff.Contracts;
 using Clinic.SharedKernel.Errors;
 using Clinic.SharedKernel.Paging;
 using Clinic.SharedKernel.Persistence;
@@ -21,7 +22,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Clinic.Modules.Patients.Features.Sales;
 
 /// <summary>
-/// SalesPatientDto (API A3): contact data, DOB, patient source, Original Sales Employee (Lead only), current Doctor,
+/// SalesPatientDto (API A3): contact data, DOB, patient source, Original Sales Employee (Lead only), the responsible Sales employee a
+/// Moderator assigned at registration (Owner decision 2026-11-03; null otherwise), current Doctor,
 /// Patient Credit (null until Finance supplies it). No chief complaint and no Doctor-authored clinical field.
 /// IdentityVersion / ContactVersion are the ETags for the two separate update capabilities.
 /// </summary>
@@ -41,6 +43,7 @@ public sealed record SalesPatientDto(
     string? CrmNotes,
     string PatientSource,
     SalesEmployeeRefDto? OriginalSalesEmployee,
+    SalesEmployeeRefDto? ResponsibleSalesEmployee,
     bool IsActive,
     DateTimeOffset RegisteredAt,
     CurrentDoctorDto? CurrentDoctor,
@@ -113,14 +116,31 @@ internal sealed class MedicalHistoryIntakeRequestValidator : AbstractValidator<M
         RuleFor(x => x.LastDentalVisit).MaximumLength(MedicalHistoryService.LastDentalVisitMaxLength);
 }
 
+internal static class MedicalHistoryIntakeRequests
+{
+    public static MedicalHistoryAnswers ToAnswers(this MedicalHistoryIntakeRequest body) => new(body.HasAllergy, body.HasHypertension,
+        body.HasViralHepatitis, body.HasDiabetes, body.HasKidneyProblems, body.HasBleedingOrClottingProblem, body.HasHeartProblems,
+        body.HasRheumaticDisease, body.IsSmoker, body.HasPreviousSurgicalOperations, body.IsTakingMedications, body.LastDentalVisit, body.IsPregnant,
+        body.IsBreastfeeding);
+}
+
 internal static class SalesPatientEndpoints
 {
     public static void Map(RouteGroupBuilder sales)
     {
-        // Registration requires BOTH keys (composite policy): an identity-only key can never write contact data.
+        // Registration requires BOTH write keys (composite policy): an identity-only key can never write contact data, plus
+        // Patients.Register, which Sales / Reception and the Manager hold (Owner correction 2026-11-05) and the Moderator does not (it
+        // registers through its own intake route).
         sales.MapPost("/patients", RegisterAsync).Produces<SalesPatientDto>(StatusCodes.Status201Created)
-            .RequirePermission(PermissionKeys.PatientsIdentityWrite, PermissionKeys.PatientsContactWrite)
+            .RequirePermission(PermissionKeys.PatientsRegister, PermissionKeys.PatientsIdentityWrite, PermissionKeys.PatientsContactWrite)
             .Validate<RegisterPatientRequest>();
+
+        // Owner decision 2026-11-21: the same registration plus the structured intake in ONE save (one transaction). It needs the intake key
+        // as well, so the Moderator (no registration, no intake) and any caller without Patients.MedicalHistory.EditIntake get 403.
+        sales.MapPost("/patients/with-medical-history", RegisterWithIntakeAsync).Produces<SalesPatientDto>(StatusCodes.Status201Created)
+            .RequirePermission(PermissionKeys.PatientsRegister, PermissionKeys.PatientsIdentityWrite, PermissionKeys.PatientsContactWrite,
+                PermissionKeys.PatientsMedicalHistoryEditIntake)
+            .Validate<RegisterPatientWithIntakeRequest>();
 
         sales.MapPost("/patients/search", SearchAsync).Produces<PagedResult<PatientContactListItem>>()
             .RequirePermission(PermissionKeys.PatientsSearchContact)
@@ -150,12 +170,24 @@ internal static class SalesPatientEndpoints
             .Validate<MedicalHistoryIntakeRequest>();
     }
 
-    private static async Task<IResult> RegisterAsync(RegisterPatientRequest body, PatientRegistration registration,
-        PatientContactViews views, CancellationToken ct)
+    /// <summary>
+    /// Walk-In / direct registration (FR-PAT-001): no Original Sales Employee, so no commission. A Sales / Reception registrar is recorded
+    /// as the patient's responsible employee (responsibility only, as for a Moderator registration — Owner correction 2026-11-05); it is
+    /// never chosen in the request. Registration books nothing: an appointment, if any, is a separate booking afterwards.
+    /// </summary>
+    private static async Task<IResult> RegisterAsync(RegisterPatientRequest body, HttpRequest request, PatientRegistrationFlow flow, ICurrentStaff staff,
+        PatientContactViews views, CancellationToken ct) =>
+        await RespondAsync(await flow.RegisterAsync(body, null, await staff.SalesEmployeeIdAsync(ct), request, ct), views, ct);
+
+    private static async Task<IResult> RegisterWithIntakeAsync(RegisterPatientWithIntakeRequest body, HttpRequest request, PatientRegistrationFlow flow,
+        ICurrentStaff staff, PatientContactViews views, CancellationToken ct) =>
+        await RespondAsync(await flow.RegisterAsync(body.Patient!, body.MedicalHistory!, await staff.SalesEmployeeIdAsync(ct), request, ct), views, ct);
+
+    /// <summary>201 for a new registration; 200 with the same patient when the request repeats an earlier one (same Idempotency-Key).</summary>
+    private static async Task<IResult> RespondAsync(PatientRegistrationFlow.Outcome outcome, PatientContactViews views, CancellationToken ct)
     {
-        var created = await registration.AddWalkInPatientAsync(
-            new PatientIdentityInput(body.FullName, body.DateOfBirth, body.AgeYearsRecorded), PatientContactViews.ContactInput(body), ct);
-        return Results.Created($"/api/sales/patients/{created.PatientId}", ToDto(await views.GetAsync(created.PatientId, ct)));
+        var dto = ToDto(await views.GetAsync(outcome.PatientId, ct));
+        return outcome.Replayed ? Results.Ok(dto) : Results.Created($"/api/sales/patients/{outcome.PatientId}", dto);
     }
 
     private static async Task<IResult> SearchAsync(PatientSearchRequest body, IPatientContactReader contacts,
@@ -246,10 +278,7 @@ internal static class SalesPatientEndpoints
     private static async Task<IResult> PutMedicalHistoryAsync(Guid id, MedicalHistoryIntakeRequest body, HttpRequest request,
         HttpResponse response, MedicalHistoryService medical, CancellationToken ct)
     {
-        var stored = await medical.PutAsync(id, new MedicalHistoryAnswers(body.HasAllergy, body.HasHypertension,
-            body.HasViralHepatitis, body.HasDiabetes, body.HasKidneyProblems, body.HasBleedingOrClottingProblem,
-            body.HasHeartProblems, body.HasRheumaticDisease, body.IsSmoker, body.HasPreviousSurgicalOperations,
-            body.IsTakingMedications, body.LastDentalVisit, body.IsPregnant, body.IsBreastfeeding), request, ct);
+        var stored = await medical.PutAsync(id, body.ToAnswers(), request, ct);
         ETags.Set(response, stored.RowVersion);
         return Results.Ok(ToIntakeDto(id, stored));
     }
@@ -257,7 +286,7 @@ internal static class SalesPatientEndpoints
     internal static SalesPatientDto ToDto(PatientContactView v) => new(
         v.Clinical.Id, v.Clinical.PatientCode, v.Clinical.FullName, v.Clinical.DateOfBirth, v.Clinical.AgeYearsRecorded,
         v.Clinical.AgeRecordedOn, v.AgeDisplay, v.Contact.Phone, v.Contact.Whatsapp, v.Contact.Email, v.Contact.Address,
-        v.Contact.CrmNotes, v.Contact.PatientSource, v.OriginalSalesEmployee, v.Clinical.IsActive, v.Clinical.RegisteredAt,
+        v.Contact.CrmNotes, v.Contact.PatientSource, v.OriginalSalesEmployee, v.ResponsibleSalesEmployee, v.Clinical.IsActive, v.Clinical.RegisteredAt,
         v.CurrentDoctor, v.PatientCreditBalance, PatientContactViews.Version(v.Clinical.RowVersion),
         PatientContactViews.Version(v.Contact.RowVersion));
 

@@ -112,7 +112,7 @@ internal sealed class ClinicalVisitAccess(DbContext db, CorrectionRecorder corre
         return await (from c in db.Set<TreatmentCase>().AsNoTracking()
                       join t in db.Set<ProcedureType>().AsNoTracking() on c.ProcedureTypeId equals t.Id
                       where ids.Contains(c.Id)
-                      select new { c.Id, t.Name }).ToDictionaryAsync(x => x.Id, x => x.Name, cancellationToken);
+                      select new { c.Id, t.Code, t.Name }).ToDictionaryAsync(x => x.Id, x => ProcedureDisplayNames.For(x.Code, x.Name), cancellationToken);
     }
 
     public Task<bool> DoctorHasPricedWorkOnCaseAsync(Guid doctorId, Guid caseId, CancellationToken cancellationToken) =>
@@ -122,14 +122,15 @@ internal sealed class ClinicalVisitAccess(DbContext db, CorrectionRecorder corre
         string? reason, CancellationToken cancellationToken) =>
         corrections.RecordAsync(visitId, correctingDoctorId, recordType, recordId, changedFields, reason, cancellationToken);
 
-    public async Task<CreatedOrthoWork> CreateOrthoCaseAsync(Guid visitId, Guid doctorId, string area, string? applianceType, decimal grossTotalPrice,
-        CancellationToken cancellationToken)
+    public async Task<CreatedOrthoWork> CreateOrthoCaseAsync(Guid visitId, Guid doctorId, IReadOnlyList<string> areas, string? applianceType,
+        decimal grossTotalPrice, CancellationToken cancellationToken)
     {
         var visit = await db.Set<Visit>().SingleOrDefaultAsync(v => v.Id == visitId, cancellationToken) ?? throw AppException.NotFound();
         var type = await db.Set<ProcedureType>().AsNoTracking().SingleAsync(t => t.Code == ProcedureCodes.Orthodontics, cancellationToken);
+        // One case whatever is selected (upper arch, lower arch, appliance): the selection is one multi-value detail, never several cases.
         var details = ProcedureCatalog.NormalizeDetails(type, [], new System.Text.Json.Nodes.JsonObject
         {
-            ["area"] = area,
+            ["areas"] = string.Join(',', areas),
             ["appliance_type"] = string.IsNullOrWhiteSpace(applianceType) ? null : applianceType,
         });
         var now = clock.UtcNow;

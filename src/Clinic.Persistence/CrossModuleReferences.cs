@@ -26,7 +26,8 @@ namespace Clinic.Persistence;
 /// </summary>
 internal static class CrossModuleReferences
 {
-    public static void Configure(ModelBuilder model, bool includePatients, bool includeCrm, bool includeTask3, bool includeTask4)
+    public static void Configure(ModelBuilder model, bool includePatients, bool includeCrm, bool includeTask3, bool includeTask4, bool includeDoctorModule,
+        bool includeLocalMedicines = false, bool includeLeadContacts = false, bool includeWorkspacePresence = false)
     {
         // audit → identity (nullable: unknown-user failed logins and operator actions have no user)
         model.Entity<AuditLogEntry>().HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.NoAction);
@@ -51,6 +52,7 @@ internal static class CrossModuleReferences
         model.Entity<Patient>().HasOne<User>().WithMany().HasForeignKey(x => x.CreatedByUserId).OnDelete(DeleteBehavior.NoAction);
         model.Entity<PatientContact>().HasOne<User>().WithMany().HasForeignKey(x => x.CreatedByUserId).OnDelete(DeleteBehavior.NoAction);
         model.Entity<PatientContact>().HasOne<SalesEmployee>().WithMany().HasForeignKey(x => x.OriginalSalesEmployeeId).OnDelete(DeleteBehavior.NoAction);
+        model.Entity<PatientContact>().HasOne<SalesEmployee>().WithMany().HasForeignKey(x => x.ResponsibleSalesEmployeeId).OnDelete(DeleteBehavior.NoAction);
         model.Entity<PatientDoctorAssignment>().HasOne<Doctor>().WithMany().HasForeignKey(x => x.DoctorId).OnDelete(DeleteBehavior.NoAction);
         model.Entity<PatientDoctorAssignment>().HasOne<Doctor>().WithMany().HasForeignKey(x => x.PreviousDoctorId).OnDelete(DeleteBehavior.NoAction);
         model.Entity<PatientDoctorAssignment>().HasOne<User>().WithMany().HasForeignKey(x => x.AssignedByUserId).OnDelete(DeleteBehavior.NoAction);
@@ -88,6 +90,46 @@ internal static class CrossModuleReferences
         {
             ConfigureTask4(model);
         }
+
+        if (includeDoctorModule)
+        {
+            ConfigureDoctorModule(model);
+        }
+
+        if (includeLocalMedicines)
+        {
+            // prescriptions (the clinic's own medicines, Owner decision 2026-11-01) -> identity
+            model.Entity<LocalMedication>().HasOne<User>().WithMany().HasForeignKey(x => x.CreatedByUserId).OnDelete(DeleteBehavior.NoAction);
+        }
+
+        if (includeLeadContacts)
+        {
+            // crm (Lead contact history, Owner decision 2026-11-13) -> identity / scheduling (the appointment that proves «مهتم وحجز»)
+            model.Entity<LeadContactAttempt>().HasOne<User>().WithMany().HasForeignKey(x => x.AttemptedByUserId).OnDelete(DeleteBehavior.NoAction);
+            model.Entity<LeadContactAttempt>().HasOne<Appointment>().WithMany().HasForeignKey(x => x.AppointmentId).OnDelete(DeleteBehavior.NoAction);
+        }
+
+        if (includeWorkspacePresence)
+        {
+            // clinical (the Doctor's open patient file, Owner decision 2026-11-14) -> staff / patients
+            model.Entity<DoctorWorkspacePresence>().HasOne<Doctor>().WithMany().HasForeignKey(x => x.DoctorId).OnDelete(DeleteBehavior.NoAction);
+            model.Entity<DoctorWorkspacePresence>().HasOne<Patient>().WithMany().HasForeignKey(x => x.PatientId).OnDelete(DeleteBehavior.NoAction);
+        }
+    }
+
+    /// <summary>Owner decision 2026-10-31 tables: the Doctor's standing working week and the prosthetic installment months.</summary>
+    private static void ConfigureDoctorModule(ModelBuilder model)
+    {
+        // scheduling -> staff / identity
+        model.Entity<DoctorWorkingSchedule>().HasOne<Doctor>().WithOne().HasForeignKey<DoctorWorkingSchedule>(x => x.DoctorId).OnDelete(DeleteBehavior.NoAction);
+        model.Entity<DoctorWorkingSchedule>().HasOne<User>().WithMany().HasForeignKey(x => x.UpdatedByUserId).OnDelete(DeleteBehavior.NoAction);
+
+        // finance (installment months) -> clinical / staff / identity
+        model.Entity<InstallmentPlanRevision>().HasOne<TreatmentCase>().WithMany().HasForeignKey(x => new { x.TreatmentCaseId, x.PatientId })
+            .HasPrincipalKey(c => new { c.Id, c.PatientId }).OnDelete(DeleteBehavior.NoAction)
+            .HasConstraintName("fk_installment_plan_revisions_cases_case_patient");
+        model.Entity<InstallmentPlanRevision>().HasOne<Doctor>().WithMany().HasForeignKey(x => x.EnteredByDoctorId).OnDelete(DeleteBehavior.NoAction);
+        model.Entity<InstallmentPlanRevision>().HasOne<User>().WithMany().HasForeignKey(x => x.EnteredByUserId).OnDelete(DeleteBehavior.NoAction);
     }
 
     /// <summary>
@@ -234,6 +276,7 @@ internal static class CrossModuleReferences
         ("patients.patients", "created_by_user_id", "identity.users"),
         ("patients.patient_contacts", "created_by_user_id", "identity.users"),
         ("patients.patient_contacts", "original_sales_employee_id", "staff.sales_employees"),
+        ("patients.patient_contacts", "responsible_sales_employee_id", "staff.sales_employees"),
         ("patients.patient_doctor_assignments", "doctor_id", "staff.doctors"),
         ("patients.patient_doctor_assignments", "previous_doctor_id", "staff.doctors"),
         ("patients.patient_doctor_assignments", "assigned_by_user_id", "identity.users"),
@@ -338,6 +381,12 @@ internal static class CrossModuleReferences
         ("expenses.clinic_expenses", "payment_method_code", "configuration.payment_methods"),
         ("expenses.clinic_expenses", "created_by_user_id", "identity.users"),
         ("expenses.clinic_expenses", "updated_by_user_id", "identity.users"),
+        ("scheduling.doctor_working_schedules", "doctor_id", "staff.doctors"),
+        ("scheduling.doctor_working_schedules", "updated_by_user_id", "identity.users"),
+        ("finance.installment_plan_revisions", "treatment_case_id", "clinical.treatment_cases"),
+        ("finance.installment_plan_revisions", "patient_id", "clinical.treatment_cases"),
+        ("finance.installment_plan_revisions", "entered_by_doctor_id", "staff.doctors"),
+        ("finance.installment_plan_revisions", "entered_by_user_id", "identity.users"),
         // declared in the Task 4 migration SQL (parent keys with a nullable column)
         ("staff.assistant_overtime_entries", "attendance_record_id", "staff.attendance_records"),
         ("staff.assistant_overtime_entries", "assistant_id", "staff.attendance_records"),

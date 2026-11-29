@@ -4,6 +4,7 @@ using Clinic.Modules.Crm.Domain;
 using Clinic.Modules.Notifications.Contracts;
 using Clinic.Modules.Patients.Contracts;
 using Clinic.Modules.Patients.Contracts.Contact;
+using Clinic.Modules.Scheduling.Contracts;
 using Clinic.Modules.Staff.Contracts;
 using Clinic.SharedKernel.Errors;
 using Clinic.SharedKernel.Persistence;
@@ -23,11 +24,13 @@ public sealed record ReferralPatientDto(Guid Id, string PatientCode, string Full
 /// <summary>
 /// FR-REF-003: the Sales view — destination / type, reason and follow-up instructions (Q-PRV-1). The Doctor's referral
 /// notes are not a member of this type, so they cannot appear in any Sales response or the Sales OpenAPI document.
+/// Owner decision 2026-11-15 («حجز موعد» from a referral): <c>NextBooking</c> is the patient's next live appointment (the same reader as a
+/// Lead's booking state), so Reception sees an existing booking before booking again. Derived on read; nothing is linked or changed.
 /// </summary>
 [ContactData]
 public sealed record SalesReferralDto(
     Guid Id, ReferralPatientDto Patient, string ReferralType, string Reason, string? FollowUpInstructions, string Status, Guid ReferringDoctorId,
-    string ReferringDoctorName, DateTimeOffset CreatedAt, string Version);
+    string ReferringDoctorName, DateTimeOffset CreatedAt, string Version, LeadBookingDto? NextBooking = null);
 
 /// <summary>Only the status: a <c>notes</c> member is unknown (400).</summary>
 public sealed record ReferralStatusRequest(string Status);
@@ -88,20 +91,23 @@ internal static class SalesReferralEndpoints
     }
 }
 
-internal sealed class SalesReferralViews(IPatientDirectory patients, IPatientContactDirectory contacts, IStaffDirectory staff)
+internal sealed class SalesReferralViews(IPatientDirectory patients, IPatientContactDirectory contacts, IStaffDirectory staff, IPatientBookingReader bookings)
 {
     public async Task<IReadOnlyList<SalesReferralDto>> ProjectAsync(IReadOnlyList<Referral> rows, CancellationToken ct)
     {
         var refs = await patients.FindManyAsync(rows.Select(r => r.PatientId), ct);
         var phones = await contacts.FindManyAsync(rows.Select(r => r.PatientId), ct);
-        var names = await staff.DoctorNamesAsync(rows.Select(r => r.ReferringDoctorId), ct);
+        var next = await bookings.NextActiveAsync(rows.Select(r => r.PatientId), ct);
+        var names = await staff.DoctorNamesAsync(rows.Select(r => r.ReferringDoctorId).Concat(next.Values.Select(b => b.DoctorId)), ct);
         return rows.Select(r =>
         {
             var p = refs.GetValueOrDefault(r.PatientId);
+            var b = next.GetValueOrDefault(r.PatientId);
             return new SalesReferralDto(r.Id, new ReferralPatientDto(r.PatientId, p?.PatientCode ?? string.Empty, p?.FullName ?? string.Empty,
                     phones.GetValueOrDefault(r.PatientId)?.Phone),
                 r.ReferralType, r.Reason, r.FollowUpInstructions, r.FollowUpStatus, r.ReferringDoctorId, names.GetValueOrDefault(r.ReferringDoctorId) ?? string.Empty,
-                r.CreatedAt, ETags.Format(r.RowVersion));
+                r.CreatedAt, ETags.Format(r.RowVersion),
+                b is null ? null : new LeadBookingDto(b.AppointmentId, b.StartAt, b.DurationMinutes, b.Status, names.GetValueOrDefault(b.DoctorId) ?? string.Empty));
         }).ToList();
     }
 }

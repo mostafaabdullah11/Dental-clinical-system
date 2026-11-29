@@ -29,7 +29,7 @@ public sealed class RedistributionTests
 
         // S2 already owns 2 open items; S3 owns none.
         await CrmFixtures.CreateLeadAsync(sales2);
-        await CrmFixtures.CreateFollowUpAsync(sales2, patientId: patient.Id);
+        await CrmFixtures.SeedFollowUpAsync(clinic.Database, s2.StaffId, s2.UserId, patientId: patient.Id);
 
         // S1: 7 open items interleaved by creation time (one due, for the notification check) ...
         var open = new List<Guid>();
@@ -37,20 +37,21 @@ public sealed class RedistributionTests
         {
             open.Add(i % 2 == 0
                 ? (await CrmFixtures.CreateLeadAsync(sales1, status: i == 2 ? "Booked" : "Contacted")).Id()
-                : (await CrmFixtures.CreateFollowUpAsync(sales1, patientId: patient.Id, dueDate: "2026-01-10",
-                    status: i == 3 ? "NoResponse" : "New")).Id());
+                : await CrmFixtures.SeedFollowUpAsync(clinic.Database, s1.StaffId, s1.UserId, patientId: patient.Id, dueDate: "2026-01-10",
+                    status: i == 3 ? "NoResponse" : "New"));
         }
 
         // ... plus closed and converted work that must stay with S1.
         var notInterested = (await CrmFixtures.CreateLeadAsync(sales1, status: "NotInterested")).Id();
-        var followedUp = (await CrmFixtures.CreateFollowUpAsync(sales1, patientId: patient.Id, status: "FollowedUp")).Id();
+        var followedUp = await CrmFixtures.SeedFollowUpAsync(clinic.Database, s1.StaffId, s1.UserId, patientId: patient.Id, status: "FollowedUp");
         var toConvert = await CrmFixtures.CreateLeadAsync(sales1);
         var conversion = await Http.JsonAsync(await sales1.PostAsync($"/api/sales/leads/{toConvert.Id()}/convert", CrmFixtures.Conversion(), toConvert.Version()), HttpStatusCode.Created);
         var convertedPatient = conversion.GetProperty("patientId").GetGuid();
 
-        // Before deactivation the due follow-ups notify S1.
+        // Before deactivation the due follow-ups notify S1 (the Lead-assignment notices of Owner decision 2026-11-13 are counted apart).
         await RunPlannerAsync(clinic);
-        Assert.Equal(3, await clinic.Database.ScalarAsync<long>($"SELECT count(*) FROM notifications.notifications WHERE recipient_user_id = '{s1.UserId}'"));
+        Assert.Equal(3, await clinic.Database.ScalarAsync<long>(
+            $"SELECT count(*) FROM notifications.notifications WHERE recipient_user_id = '{s1.UserId}' AND related_entity_type = 'FollowUp'"));
 
         await Http.ExpectAsync(await manager.PostAsync($"/api/manager/staff/{s1.StaffId}/deactivate"), HttpStatusCode.OK);
 
@@ -90,11 +91,17 @@ public sealed class RedistributionTests
         Assert.Equal($"Lead|{s1.StaffId}", await clinic.Database.ScalarAsync<string>(
             $"SELECT patient_source || '|' || original_sales_employee_id FROM patients.patient_contacts WHERE patient_id = '{convertedPatient}'"));
 
-        // The new owners see the items; redistributed due follow-ups notify their new owners (J3), S1 gets nothing new.
-        var s2FollowUps = await Http.JsonAsync(await sales2.GetAsync("/api/sales/follow-ups?pageSize=100"));
-        Assert.Contains(s2FollowUps.Items(), f => f.Id() == open[1]);
+        // The items have new owners (the Manager reads them); redistributed due follow-ups notify their new owners (J3), S1 gets nothing new.
+        Assert.Contains((await Http.JsonAsync(await manager.GetAsync($"/api/sales/follow-ups/{open[1]}"))).AssignedId(), new Guid?[] { s2.StaffId, s3.StaffId });
         await RunPlannerAsync(clinic);
-        Assert.Equal(3, await clinic.Database.ScalarAsync<long>($"SELECT count(*) FROM notifications.notifications WHERE recipient_user_id = '{s1.UserId}'"));
+        Assert.Equal(3, await clinic.Database.ScalarAsync<long>(
+            $"SELECT count(*) FROM notifications.notifications WHERE recipient_user_id = '{s1.UserId}' AND related_entity_type = 'FollowUp'"));
+        // The deactivated employee is told nothing about the moved Leads; each Lead's new owner is told once that it was assigned.
+        Assert.Equal(0, await clinic.Database.ScalarAsync<long>(
+            $"SELECT count(*) FROM notifications.notifications WHERE recipient_user_id = '{s1.UserId}' AND notification_type = 'LeadReassignedAway'"));
+        var movedLeads = string.Join(',', new[] { open[0], open[2], open[4], open[6] }.Select(id => $"'{id}'"));
+        Assert.Equal(4, await clinic.Database.ScalarAsync<long>(
+            $"SELECT count(*) FROM notifications.notifications WHERE notification_type = 'LeadAssigned' AND recipient_user_id IN ('{s2.UserId}','{s3.UserId}') AND related_entity_id = ANY(ARRAY[{movedLeads}]::uuid[])"));
         Assert.Equal(3, await clinic.Database.ScalarAsync<long>(
             $"SELECT count(*) FROM notifications.notifications WHERE recipient_user_id IN ('{s2.UserId}','{s3.UserId}') AND related_entity_id = ANY(ARRAY['{open[1]}','{open[3]}','{open[5]}']::uuid[])"));
 
@@ -118,7 +125,7 @@ public sealed class RedistributionTests
         using var sales1 = await clinic.LoginAsync(s1.UserName);
         var patient = await PatientFixtures.RegisterAsync(sales1);
         var lead = await CrmFixtures.CreateLeadAsync(sales1);
-        var followUp = await CrmFixtures.CreateFollowUpAsync(sales1, patientId: patient.Id, dueDate: "2026-01-10");
+        var followUp = await CrmFixtures.SeedFollowUpAsync(clinic.Database, s1.StaffId, s1.UserId, patientId: patient.Id, dueDate: "2026-01-10");
         var closedLead = await CrmFixtures.CreateLeadAsync(sales1, status: "NotInterested");
 
         await Http.ExpectAsync(await manager.PostAsync($"/api/manager/staff/{s1.StaffId}/deactivate"), HttpStatusCode.OK);
@@ -126,7 +133,7 @@ public sealed class RedistributionTests
         Assert.Equal("false", await clinic.Database.ScalarAsync<string>($"SELECT is_active::text FROM staff.sales_employees WHERE id = '{s1.StaffId}'"));
         Assert.Equal("NULL|NULL|" + s1.StaffId, await clinic.Database.ScalarAsync<string>($"""
             SELECT coalesce((SELECT responsible_sales_employee_id::text FROM crm.leads WHERE id = '{lead.Id()}'), 'NULL') || '|' ||
-                   coalesce((SELECT assigned_sales_employee_id::text FROM crm.follow_ups WHERE id = '{followUp.Id()}'), 'NULL') || '|' ||
+                   coalesce((SELECT assigned_sales_employee_id::text FROM crm.follow_ups WHERE id = '{followUp}'), 'NULL') || '|' ||
                    (SELECT responsible_sales_employee_id::text FROM crm.leads WHERE id = '{closedLead.Id()}')
             """));
         var history = await clinic.Database.ColumnAsync(
@@ -142,7 +149,7 @@ public sealed class RedistributionTests
         var followUps = await Http.JsonAsync(await manager.GetAsync("/api/manager/follow-ups?unassigned=true"));
         var row = Assert.Single(followUps.Items());
         await RunPlannerAsync(clinic);
-        Assert.Equal(0, await clinic.Database.ScalarAsync<long>($"SELECT count(*) FROM notifications.notifications WHERE related_entity_id = '{followUp.Id()}'"));
+        Assert.Equal(0, await clinic.Database.ScalarAsync<long>($"SELECT count(*) FROM notifications.notifications WHERE related_entity_id = '{followUp}'"));
         var counts = await HealthAsync(clinic);
         Assert.Equal(1, counts["unassigned_open_leads"]);
         Assert.Equal(1, counts["unassigned_open_follow_ups"]);
@@ -151,24 +158,23 @@ public sealed class RedistributionTests
         // A new Sales employee sees nothing until the Manager assigns; then the item appears and reminders resume.
         var s2 = await StaffFixtures.CreateSalesAsync(manager);
         using var sales2 = await clinic.LoginAsync(s2.UserName);
-        Assert.Empty((await Http.JsonAsync(await sales2.GetAsync("/api/sales/follow-ups"))).Items());
         Assert.Empty((await Http.JsonAsync(await sales2.GetAsync("/api/sales/leads/my"))).Items());
-        await Http.ProblemAsync(await sales2.GetAsync($"/api/sales/follow-ups/{followUp.Id()}"), HttpStatusCode.NotFound);
+        await Http.ProblemAsync(await sales2.GetAsync($"/api/sales/follow-ups/{followUp}"), HttpStatusCode.Forbidden);
 
-        await Http.ExpectAsync(await manager.PostAsync($"/api/manager/follow-ups/{followUp.Id()}/assign", new { salesEmployeeId = s2.StaffId }, row.Version()), HttpStatusCode.OK);
+        await Http.ExpectAsync(await manager.PostAsync($"/api/manager/follow-ups/{followUp}/assign", new { salesEmployeeId = s2.StaffId }, row.Version()), HttpStatusCode.OK);
         var unassignedLead = Assert.Single(leads.Items());
         await Http.ExpectAsync(await manager.PostAsync($"/api/manager/leads/{lead.Id()}/reassign", new { salesEmployeeId = s2.StaffId }, unassignedLead.Version()), HttpStatusCode.OK);
         Assert.Equal(["ManagerAssignedUnassigned", "ManagerAssignedUnassigned"], await clinic.Database.ColumnAsync(
             $"SELECT reason FROM crm.responsibility_history WHERE to_sales_employee_id = '{s2.StaffId}'"));
-        Assert.Single((await Http.JsonAsync(await sales2.GetAsync("/api/sales/follow-ups"))).Items());
+        Assert.Equal(s2.StaffId, (await Http.JsonAsync(await manager.GetAsync($"/api/sales/follow-ups/{followUp}"))).AssignedId());
         Assert.Single((await Http.JsonAsync(await sales2.GetAsync("/api/sales/leads/my"))).Items());
         await RunPlannerAsync(clinic);
         Assert.Equal(s2.UserId.ToString(), await clinic.Database.ScalarAsync<string>(
-            $"SELECT recipient_user_id::text FROM notifications.notifications WHERE related_entity_id = '{followUp.Id()}'"));
+            $"SELECT recipient_user_id::text FROM notifications.notifications WHERE related_entity_id = '{followUp}'"));
 
         // Assignment to the inactive S1 is refused.
-        var current = await Http.JsonAsync(await manager.GetAsync($"/api/sales/follow-ups/{followUp.Id()}"));
-        await Http.ProblemAsync(await manager.PostAsync($"/api/manager/follow-ups/{followUp.Id()}/assign", new { salesEmployeeId = s1.StaffId }, current.Version()), HttpStatusCode.BadRequest);
+        var current = await Http.JsonAsync(await manager.GetAsync($"/api/sales/follow-ups/{followUp}"));
+        await Http.ProblemAsync(await manager.PostAsync($"/api/manager/follow-ups/{followUp}/assign", new { salesEmployeeId = s1.StaffId }, current.Version()), HttpStatusCode.BadRequest);
     }
 
     [Fact] // Deactivation + redistribution are one transaction: a failure afterwards rolls both back

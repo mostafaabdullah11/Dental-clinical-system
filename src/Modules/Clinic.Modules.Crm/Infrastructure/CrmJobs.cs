@@ -103,6 +103,12 @@ internal sealed class CrmTimelineSource(DbContext db) : IPatientTimelineSource
     public async Task<IReadOnlyList<PatientTimelineEntry>> GetEntriesAsync(Guid patientId, string audience, Guid? viewerUserId,
         CancellationToken cancellationToken)
     {
+        // Owner decision 2026-11-03: Sales / Reception no longer works with manual follow-ups, so its timeline shows none.
+        if (audience == TimelineAudiences.Operational)
+        {
+            return [];
+        }
+
         var rows = await db.Set<FollowUp>().AsNoTracking()
             .Where(f => f.PatientId == patientId)
             .Select(f => new { f.Id, f.FollowUpType, f.CreatedAt, f.DueDate, f.Status })

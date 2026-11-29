@@ -31,6 +31,7 @@ internal static class PatientsModel
             e.Property(x => x.ChiefComplaint).HasMaxLength(2000);
             e.Property(x => x.RowVersion).IsRowVersion().HasColumnName("xmin").HasColumnType("xid");
             e.HasIndex(x => x.PatientCode).IsUnique();
+            e.HasIndex(x => x.RegistrationKey).IsUnique().HasFilter("registration_key IS NOT NULL");
         });
 
         model.Entity<PatientContact>(e =>
@@ -47,6 +48,7 @@ internal static class PatientsModel
             e.Property(x => x.PatientSource).HasMaxLength(10);
             e.Property(x => x.RowVersion).IsRowVersion().HasColumnName("xmin").HasColumnType("xid");
             e.HasOne<Patient>().WithOne().HasForeignKey<PatientContact>(x => x.PatientId).OnDelete(DeleteBehavior.NoAction);
+            e.HasIndex(x => x.ResponsibleSalesEmployeeId);
         });
 
         model.Entity<PatientMedicalHistory>(e =>

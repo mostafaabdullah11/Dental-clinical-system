@@ -21,6 +21,9 @@ public sealed class ApiFixture : IAsyncLifetime
     private TestDatabase? database;
     private ClinicApiFactory? factory;
 
+    /// <summary>The run's fixture, for static helpers that need the database or a setup session.</summary>
+    public static ApiFixture Current { get; private set; } = null!;
+
     public TestDatabase Database => database ?? throw new InvalidOperationException("ApiFixture was not initialized.");
     public ClinicApiFactory Factory => factory ?? throw new InvalidOperationException("ApiFixture was not initialized.");
 
@@ -34,6 +37,20 @@ public sealed class ApiFixture : IAsyncLifetime
         {
             throw new InvalidOperationException($"Initial Manager bootstrap failed: {outcome} {error}");
         }
+
+        Current = this;
+    }
+
+    /// <summary>The host <paramref name="client"/> belongs to (the shared fixture's unless it is an isolated clinic's).</summary>
+    public static ClinicApiFactory HostOf(ApiClient client) => client.Host ?? Current.Factory;
+
+    /// <summary>A MODERATOR account (an account only: no staff record), created by the Manager like any other account.</summary>
+    public async Task<(Guid UserId, string UserName)> CreateModeratorAsync(ApiClient manager)
+    {
+        var userName = Unique("mod");
+        var response = await manager.PostAsync("/api/manager/users", new { userName, password = Password, role = "MODERATOR" });
+        var body = await Http.JsonAsync(response, HttpStatusCode.Created);
+        return (body.GetProperty("id").GetGuid(), userName);
     }
 
     /// <summary>Tolerates a partially initialized fixture so cleanup never masks the original startup failure.</summary>

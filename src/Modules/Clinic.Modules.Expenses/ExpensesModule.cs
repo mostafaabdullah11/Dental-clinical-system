@@ -14,8 +14,9 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Clinic.Modules.Expenses;
 
 /// <summary>
-/// expenses.expense_categories (M, A): the 11 confirmed categories (seeded). Only Materials / Medical Supplies and Petty /
-/// Miscellaneous are Sales-recordable. Categories are expense classes, never Inventory (FR-EXP-001).
+/// expenses.expense_categories (M, A): broad expense classes, never Inventory (FR-EXP-001). Owner decision 2026-11-01: the clinic's real
+/// operating costs — 25 categories, every one Sales-recordable, «أخرى» for anything unforeseen; the item itself is the expense's
+/// description. Earlier categories outside that list are retired (inactive), never renamed or deleted, so history reads unchanged.
 /// </summary>
 internal sealed class ExpenseCategory : IAuditable, IRowVersioned
 {
@@ -46,6 +47,13 @@ internal sealed class ClinicExpense : IAuditable, IRowVersioned
     public DateTimeOffset CreatedAt { get; init; }
     public Guid? UpdatedByUserId { get; set; }
     public DateTimeOffset? UpdatedAt { get; set; }
+
+    /// <summary>
+    /// The optional <c>Idempotency-Key</c> of the request that created the row (Owner decision 2026-11-21: the Daily Sheet's
+    /// «تسجيل مصروف» sends one key per dialog, so a double click or a retry after a lost response records the expense once).
+    /// </summary>
+    public Guid? IdempotencyKey { get; init; }
+
     public uint RowVersion { get; private set; }
 }
 
@@ -53,7 +61,8 @@ public sealed record AllowedCategoryDto(Guid Id, string Name);
 
 public sealed record ExpenseCategoryDto(Guid Id, string Name, bool IsActive, bool SalesCanRecord, string Version);
 
-public sealed record SalesExpenseRequest(Guid? CategoryId, decimal Amount, string Specification);
+/// <summary>Sales / Reception: category, the item / service (<c>Specification</c>), a positive amount and optional notes.</summary>
+public sealed record SalesExpenseRequest(Guid? CategoryId, decimal Amount, string Specification, string? Notes = null);
 
 /// <summary>API A3: the Sales response echoes only the record just created.</summary>
 public sealed record ExpenseCreatedDto(Guid Id, string Category, decimal Amount, DateOnly ExpenseDate);
@@ -74,6 +83,7 @@ internal sealed class SalesExpenseRequestValidator : AbstractValidator<SalesExpe
         RuleFor(x => x.CategoryId).NotNull();
         RuleFor(x => x.Amount).GreaterThan(0).WithErrorCode(FieldErrorCodes.OutOfRange).TwoDecimals();
         RuleFor(x => x.Specification).NotEmpty().MaximumLength(1000);
+        RuleFor(x => x.Notes).MaximumLength(2000);
     }
 }
 
@@ -135,6 +145,7 @@ public static class ExpensesModule
             e.HasOne<ExpenseCategory>().WithMany().HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.NoAction);
             e.HasIndex(x => x.ExpenseDate);
             e.HasIndex(x => new { x.CategoryId, x.ExpenseDate });
+            e.HasIndex(x => x.IdempotencyKey).IsUnique().HasFilter("idempotency_key IS NOT NULL");
         });
     }
 
@@ -146,21 +157,40 @@ public static class ExpensesModule
                     .Select(c => new AllowedCategoryDto(c.Id, c.Name)).ToListAsync(ct)))
             .RequirePermission(PermissionKeys.ExpensesCategoriesReadAllowed).Produces<List<AllowedCategoryDto>>();
 
-        sales.MapPost("/expenses", async (SalesExpenseRequest body, DbContext db, ICurrentActor actor, IClinicSettings settings, IAuditWriter audit, IClock clock,
-            CancellationToken ct) =>
+        // The expense date is always the clinic's own today (Africa/Cairo by default): the request carries no date, so a Daily Sheet opened
+        // on an earlier day never back-dates an expense. An optional Idempotency-Key makes a repeated request return the first record (200).
+        sales.MapPost("/expenses", async (SalesExpenseRequest body, HttpRequest request, DbContext db, ICurrentActor actor, IClinicSettings settings,
+            IAuditWriter audit, IClock clock, CancellationToken ct) =>
         {
+            var key = OptionalIdempotencyKey(request);
+            if (key is not null && await ReplayAsync(db, key.Value, actor, ct) is { } replay)
+            {
+                return Results.Ok(replay);
+            }
+
             var category = await db.Set<ExpenseCategory>().AsNoTracking().SingleOrDefaultAsync(c => c.Id == body.CategoryId && c.IsActive && c.SalesCanRecord, ct)
                            ?? throw AppException.Rule("categoryId", FieldErrorCodes.NotAllowed);
             var now = clock.UtcNow;
             var expense = new ClinicExpense
             {
                 Id = Guid.CreateVersion7(), ExpenseDate = await settings.GetClinicTodayAsync(now, ct), CategoryId = category.Id, Description = body.Specification.Trim(),
-                Amount = body.Amount, CreatedByUserId = actor.UserId!.Value, CreatedByRole = actor.Role ?? Roles.SalesReception, CreatedAt = now,
+                Amount = body.Amount, Notes = Clean(body.Notes), CreatedByUserId = actor.UserId!.Value, CreatedByRole = actor.Role ?? Roles.SalesReception,
+                CreatedAt = now, IdempotencyKey = key,
             };
             db.Set<ClinicExpense>().Add(expense);
             audit.Add(new AuditEvent("expenses.expense.created", "expenses.clinic_expenses", expense.Id.ToString(),
                 NewValue: new { category = category.Name, expense.Amount, expense.CreatedByRole }));
-            await db.SaveChangesAsync(ct);
+            try
+            {
+                await db.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateException e) when (key is not null && DbErrors.IsUniqueViolation(e, "ix_clinic_expenses_idempotency_key"))
+            {
+                // A concurrent copy of the same request won the race: answer with the record it created.
+                db.ChangeTracker.Clear();
+                return Results.Ok(await ReplayAsync(db, key.Value, actor, ct) ?? throw AppException.Coded(409, "expense.idempotency_conflict"));
+            }
+
             return Results.Created($"/api/sales/expenses/{expense.Id}", new ExpenseCreatedDto(expense.Id, category.Name, expense.Amount, expense.ExpenseDate));
         }).RequirePermission(PermissionKeys.ExpensesCreateOperational).Produces<ExpenseCreatedDto>(StatusCodes.Status201Created).Validate<SalesExpenseRequest>();
     }
@@ -211,7 +241,8 @@ public static class ExpensesModule
         {
             var expense = await db.Set<ClinicExpense>().SingleOrDefaultAsync(e => e.Id == id, ct) ?? throw AppException.NotFound();
             ETags.Require(request, expense.RowVersion);
-            var category = await RequireCategoryAsync(db, body.CategoryId!.Value, ct);
+            // An expense filed under a since-retired category can still be corrected without being moved to another category.
+            var category = await RequireCategoryAsync(db, body.CategoryId!.Value, ct, allowInactive: body.CategoryId == expense.CategoryId);
             var previous = new { expense.ExpenseDate, expense.CategoryId, expense.Description, expense.Amount, expense.PaymentMethodCode, expense.PaidToVendor, expense.Notes };
             expense.ExpenseDate = body.ExpenseDate!.Value;
             expense.CategoryId = category.Id;
@@ -257,8 +288,38 @@ public static class ExpensesModule
         }).RequirePermission(PermissionKeys.ExpenseCategoriesManage).Produces<ExpenseCategoryDto>().Validate<CategoryRequest>();
     }
 
-    private static async Task<ExpenseCategory> RequireCategoryAsync(DbContext db, Guid id, CancellationToken ct) =>
-        await db.Set<ExpenseCategory>().AsNoTracking().SingleOrDefaultAsync(c => c.Id == id && c.IsActive, ct)
+    /// <summary>An <c>Idempotency-Key</c> header is optional here; when present it must be a GUID.</summary>
+    private static Guid? OptionalIdempotencyKey(HttpRequest request)
+    {
+        var raw = request.Headers["Idempotency-Key"].ToString();
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
+        return Guid.TryParse(raw, out var key) && key != Guid.Empty ? key : throw AppException.Validation("Idempotency-Key", FieldErrorCodes.Invalid);
+    }
+
+    /// <summary>The record an earlier request with the same key created — only the same user's (another user's key is a conflict).</summary>
+    private static async Task<ExpenseCreatedDto?> ReplayAsync(DbContext db, Guid key, ICurrentActor actor, CancellationToken ct)
+    {
+        var existing = await db.Set<ClinicExpense>().AsNoTracking().SingleOrDefaultAsync(e => e.IdempotencyKey == key, ct);
+        if (existing is null)
+        {
+            return null;
+        }
+
+        if (existing.CreatedByUserId != actor.UserId)
+        {
+            throw AppException.Coded(409, "expense.idempotency_conflict");
+        }
+
+        var category = await db.Set<ExpenseCategory>().AsNoTracking().Where(c => c.Id == existing.CategoryId).Select(c => c.Name).SingleAsync(ct);
+        return new ExpenseCreatedDto(existing.Id, category, existing.Amount, existing.ExpenseDate);
+    }
+
+    private static async Task<ExpenseCategory> RequireCategoryAsync(DbContext db, Guid id, CancellationToken ct, bool allowInactive = false) =>
+        await db.Set<ExpenseCategory>().AsNoTracking().SingleOrDefaultAsync(c => c.Id == id && (c.IsActive || allowInactive), ct)
         ?? throw AppException.Rule("categoryId", FieldErrorCodes.Invalid);
 
     private static async Task<List<ExpenseDto>> ProjectAsync(DbContext db, IReadOnlyList<ClinicExpense> rows, CancellationToken ct)

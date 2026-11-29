@@ -132,15 +132,15 @@ public sealed class FinanceFlowTests(ApiFixture fixture)
             $"SELECT lab_percentage_applied::text FROM finance.revenue_distributions WHERE charge_id = '{line.ChargeId}'")).Order(StringComparer.Ordinal));
         await Task4.SetLabPercentageAsync(w.Manager, "20.00");
 
-        // The Doctor sees own work with own percentage and shares, never patient contact data.
-        var own = await Http.JsonAsync(await w.DoctorClient.GetAsync("/api/doctor/me/work-items"));
-        var item = own.EnumerateArray().Single(i => i.GetProperty("chargeId").GetGuid() == line.ChargeId);
-        Assert.Equal(40m, item.Money("doctorPercentage"));
-        Assert.Equal(80m, item.Money("entitled"));
-        Assert.Equal(80m, item.Money("recognized"));
+        // The Manager reads the Doctor's percentage snapshot and shares; the Doctor's own-work finance is revoked (Owner decision 2026-10-31).
+        var charges = await Http.JsonAsync(await w.Manager.GetAsync($"/api/manager/finance/charges?patientId={w.Patient.Id}"));
+        var item = charges.EnumerateArray().Single(c => c.Id() == line.ChargeId);
+        Assert.Equal(40m, item.Money("doctorPercentageSnapshot"));
+        Assert.Equal(80m, item.Money("doctorEntitled"));
+        Assert.Equal(80m, item.Money("doctorRecognized"));
         Assert.Equal(200m, item.Money("collected"));
-        Assert.DoesNotContain(w.PatientPhone, own.GetRawText());
-        Assert.DoesNotContain("phone", own.GetRawText(), StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(w.PatientPhone, charges.GetRawText());
+        await Http.ProblemAsync(await w.DoctorClient.GetAsync("/api/doctor/me/work-items"), HttpStatusCode.NotFound);
     }
 
     [Fact] // F4.5 / AC-LAB-006..010 (Owner case): Fixed Lab 3,000, Doctor 40% of 10,000; payments 2,000 / 3,000 / 5,000 → Lab 3,000 / Doctor 4,000 / Clinic 3,000
@@ -160,9 +160,10 @@ public sealed class FinanceFlowTests(ApiFixture fixture)
 
         await Task4.PayAsync(w.SalesClient, w.Patient.Id, "2000.00", (line.ChargeId, "2000.00"));
         Assert.Equal(["2000.00|0.00|0.00|800.00"], await fixture.Database.ColumnAsync(Totals())); // pending 800, Clinic never negative
-        var own = (await Http.JsonAsync(await w.DoctorClient.GetAsync("/api/doctor/me/work-items"))).EnumerateArray().Single(i => i.GetProperty("chargeId").GetGuid() == line.ChargeId);
-        Assert.Equal(800m, own.Money("pendingEntitlement"));
-        Assert.Equal(2000m, own.Money("labCoveredSoFar"));
+        var managerCharge = (await Http.JsonAsync(await w.Manager.GetAsync($"/api/manager/finance/charges?patientId={w.Patient.Id}")))
+            .EnumerateArray().Single(c => c.Id() == line.ChargeId);
+        Assert.Equal(800m, managerCharge.Money("pendingEntitlement"));
+        Assert.Equal(2000m, (await Http.JsonAsync(await w.Manager.GetAsync($"/api/manager/fixed-lab/{line.CaseId}"))).Money("labCoveredSoFar"));
 
         await Task4.PayAsync(w.SalesClient, w.Patient.Id, "3000.00", (line.ChargeId, "3000.00"));
         Assert.Equal(["3000.00|2000.00|0.00|2000.00"], await fixture.Database.ColumnAsync(Totals()));
@@ -174,7 +175,8 @@ public sealed class FinanceFlowTests(ApiFixture fixture)
 
         // A Manager revision of the Fixed Lab (audited, new revision) re-runs the waterfall; the Doctor is never the reviser.
         await Http.ProblemAsync(await w.DoctorClient.PutAsync($"/api/manager/fixed-lab/{line.CaseId}", new { amount = "3500.00", reason = "x" }), HttpStatusCode.Forbidden);
-        var revised = await Http.JsonAsync(await w.Manager.PutAsync($"/api/manager/fixed-lab/{line.CaseId}", new { amount = "3500.00", reason = "فاتورة المعمل" }));
+        var revised = await Http.JsonAsync(await w.Manager.PutAsync($"/api/manager/fixed-lab/{line.CaseId}",
+            new { crownAmount = "3000.00", abutmentAmount = "200.00", screwAmount = "300.00", reason = "فاتورة المعمل" })); // 3,500 in all
         Assert.Contains("3500.00", revised.GetRawText());
         Assert.Equal(["3500.00|4000.00|2500.00|4000.00"], await fixture.Database.ColumnAsync(Totals()));
         Assert.Equal(["1|DOCTOR", "2|MANAGER"], await fixture.Database.ColumnAsync(
@@ -201,7 +203,7 @@ public sealed class FinanceFlowTests(ApiFixture fixture)
             """));
     }
 
-    [Fact] // F4.7 / F4.8 / AC-PRV-020..024: Doctor sees only own work; Sales cannot reach Doctor finance or Manager corrections
+    [Fact] // F4.7 / F4.8 / AC-PRV-020..024: no Doctor reaches any finance (own work revoked, Owner decision 2026-10-31); Sales cannot reach Manager corrections
     public async Task Doctor_and_sales_finance_audiences_are_isolated()
     {
         using var w = await Task3.WorldAsync(fixture);
@@ -211,19 +213,21 @@ public sealed class FinanceFlowTests(ApiFixture fixture)
 
         var otherDoctor = await fixture.CreateDoctorAsync(w.Manager);
         using var otherClient = await fixture.LoginAsync(otherDoctor.UserName);
-        var otherItems = await Http.JsonAsync(await otherClient.GetAsync("/api/doctor/me/work-items"));
-        Assert.DoesNotContain(line.ChargeId.ToString(), otherItems.GetRawText());
+        await Http.ProblemAsync(await w.DoctorClient.GetAsync("/api/doctor/me/work-items"), HttpStatusCode.NotFound);
+        await Http.ProblemAsync(await w.DoctorClient.GetAsync($"/api/doctor/me/work-items/{line.ChargeId}"), HttpStatusCode.NotFound);
         await Http.ProblemAsync(await otherClient.GetAsync($"/api/doctor/me/work-items/{line.ChargeId}"), HttpStatusCode.NotFound);
+        await Http.ProblemAsync(await w.DoctorClient.GetAsync("/api/manager/finance/charges"), HttpStatusCode.Forbidden);
 
         await Http.ProblemAsync(await w.DoctorClient.GetAsync($"/api/sales/patients/{w.Patient.Id}/balance"), HttpStatusCode.Forbidden);
         await Http.ProblemAsync(await w.DoctorClient.PostKeyedAsync("/api/sales/payments", new { patientId = w.Patient.Id, amount = "1.00", method = "Cash" }), HttpStatusCode.Forbidden);
-        await Http.ProblemAsync(await w.SalesClient.GetAsync("/api/doctor/me/work-items"), HttpStatusCode.Forbidden);
+        await Http.ProblemAsync(await w.SalesClient.GetAsync("/api/doctor/me/work-items"), HttpStatusCode.NotFound);
         await Http.ProblemAsync(await w.SalesClient.PostKeyedAsync($"/api/manager/payments/{payment.GetProperty("paymentId").GetGuid()}/reversal", new { reason = "x" }), HttpStatusCode.Forbidden);
         await Http.ProblemAsync(await w.SalesClient.GetAsync("/api/manager/finance/pending-entitlements"), HttpStatusCode.Forbidden);
         await Http.ProblemAsync(await w.SalesClient.PutAsync("/api/manager/settings/lab-percentage", new { percentage = "1.00", reason = "x" }), HttpStatusCode.Forbidden);
 
         var outstanding = await Http.JsonAsync(await w.SalesClient.GetAsync("/api/sales/outstanding-balances"));
-        var mine = outstanding.EnumerateArray().Single(o => o.GetProperty("patient").GetProperty("id").GetGuid() == w.Patient.Id);
+        var mine = outstanding.GetProperty("otherTreatments").GetProperty("patients").EnumerateArray()
+            .Single(o => o.GetProperty("patient").GetProperty("id").GetGuid() == w.Patient.Id);
         Assert.Equal(500m, mine.Money("outstanding"));
     }
 

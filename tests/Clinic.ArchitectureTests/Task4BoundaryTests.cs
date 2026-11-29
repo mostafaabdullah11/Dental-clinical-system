@@ -82,6 +82,8 @@ public sealed class Task4BoundaryTests
             "SalesChargeDto", "CreditEntryDto", "PatientBalanceDto", "PaymentAllocationLineDto", "PaymentHistoryItemDto", "OutstandingBalanceItemDto",
             "PaymentConfirmationDto", "AllocationLineDto", "CreditApplicationDto", "OrthoCaseView", "OrthoTermsView", "InstallmentView", "OrthoAllocationView",
             "SalesDashboardDto", "DashboardAppointment", "DashboardInstallment", "DashboardOutstanding", "ExpenseCreatedDto", "AllowedCategoryDto",
+            // The prosthetic installment plan Sales reads in the balance (Owner decision 2026-10-31): patient-facing only.
+            "InstallmentPlanDto", "PlanInstallmentDto",
         };
         var forbidden = new[] { "Percentage", "Share", "Entitlement", "Earning", "Lab", "Distribution", "ClinicalNotes", "Teeth", "Medication" };
         var types = Task4.SelectMany(a => a.GetTypes()).Where(t => t.IsPublic && salesDtos.Contains(t.Name)).ToList();
@@ -93,7 +95,7 @@ public sealed class Task4BoundaryTests
     [Fact] // Doctor finance / payroll / ortho DTOs never carry patient contact data, CRM data or the original Sales employee
     public void Doctor_finance_dtos_have_no_contact_member()
     {
-        var doctorDtos = new[] { "DoctorOwnWorkDto", "DoctorPayrollDto", "DoctorPayrollItemDto", "OrthoCaseView", "InstallmentView", "OrthoTermsView" };
+        var doctorDtos = new[] { "DoctorPayrollDto", "DoctorPayrollItemDto", "OrthoCaseView", "InstallmentView", "OrthoTermsView" };
         var forbidden = new[] { "Phone", "Whatsapp", "Email", "Address", "CrmNotes", "OriginalSales", "PatientSource", "SalesNotes", "Commission" };
         var offenders = Task4.SelectMany(a => a.GetTypes()).Where(t => t.IsPublic && doctorDtos.Contains(t.Name))
             .SelectMany(t => t.GetProperties().Where(p => forbidden.Any(f => p.Name.Contains(f, StringComparison.Ordinal))).Select(p => $"{t.Name}.{p.Name}"));

@@ -23,7 +23,9 @@ internal sealed class FeedbackRequest : IRowVersioned
 
 /// <summary>
 /// feedback.feedback_entries (H, A+ for SalesEntered): the only place a rating and comment are stored. At most one entry
-/// per request whichever source wins; general Sales-entered feedback has neither a Visit nor a request.
+/// per request whichever source wins; general Sales-entered feedback has neither a Visit nor a request. Owner decision
+/// 2026-11-03: Sales / Reception records what the patient said (the comment, required) about a Doctor — no rating; patient-web
+/// entries (and history) keep their 1–5 rating.
 /// </summary>
 internal sealed class FeedbackEntry : IAuditable
 {
@@ -33,7 +35,7 @@ internal sealed class FeedbackEntry : IAuditable
     public Guid DoctorId { get; init; }
     public Guid? VisitId { get; init; }
     public Guid? FeedbackRequestId { get; init; }
-    public short Rating { get; init; }
+    public short? Rating { get; init; }
     public string? Comment { get; init; }
     public Guid? RecordedByUserId { get; init; }
     public DateTimeOffset RecordedAt { get; init; }

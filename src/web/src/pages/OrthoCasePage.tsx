@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
-import { orthoAreaLabels, type OrthoCaseView } from '../api/task4';
+import { orthoAreasText, type OrthoCaseView } from '../api/task4';
 import { useAuth } from '../auth/AuthContext';
 import { ErrorBanner } from '../components/Form';
 import { InstallmentTable, OrthoCollections } from '../components/ortho/OrthoTables';
@@ -50,7 +50,7 @@ export function OrthoCasePage() {
   return (
     <section>
       <h1>
-        حالة تقويم — {orthoAreaLabels[view.area] ?? view.area}
+        حالة تقويم — {orthoAreasText(view)}
         {view.applianceType ? ` (${view.applianceType})` : ''}
       </h1>
       {patientId && <Link to={`/patients/${patientId}`}>العودة إلى ملف المريض</Link>}

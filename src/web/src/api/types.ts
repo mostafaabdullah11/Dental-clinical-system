@@ -1,7 +1,7 @@
 // Audience DTOs of the Manager / auth APIs. Money and percentages are decimal strings ("1000.00"):
 // the SPA never does floating-point arithmetic on them.
 
-export type Role = 'MANAGER' | 'DOCTOR' | 'SALES_RECEPTION';
+export type Role = 'MANAGER' | 'DOCTOR' | 'SALES_RECEPTION' | 'MODERATOR';
 
 export interface Me {
   displayName: string;
@@ -73,6 +73,7 @@ export const roleLabels: Record<Role, string> = {
   MANAGER: 'المدير',
   DOCTOR: 'طبيب',
   SALES_RECEPTION: 'المبيعات / الاستقبال',
+  MODERATOR: 'موديريتر',
 };
 
 export interface AgeDisplay {
@@ -101,6 +102,25 @@ export interface PatientListItem {
   phone?: string | null;
 }
 
+/** Sales / Reception «آخر المرضى» row (GET /api/sales/patients/recent): operational data only — nothing clinical. */
+export interface SalesRecentPatient {
+  id: string;
+  patientCode: string;
+  fullName: string;
+  ageDisplay: AgeDisplay;
+  phone: string | null;
+  registeredAt: string;
+  lastVisitAt: string | null;
+  nextAppointment: {
+    id: string;
+    startAt: string;
+    durationMinutes: number;
+    status: 'Scheduled' | 'Confirmed' | 'InTreatment' | 'Completed' | 'Cancelled' | 'NoShow' | 'Rescheduled';
+    doctorName: string;
+  } | null;
+  outstanding: string;
+}
+
 export interface SalesPatient {
   id: string;
   patientCode: string;
@@ -116,6 +136,8 @@ export interface SalesPatient {
   crmNotes: string | null;
   patientSource: 'WalkIn' | 'Lead';
   originalSalesEmployee: { id: string; name: string } | null;
+  /** The Sales / Reception employee a Moderator assigned at registration (responsibility only, never commission). */
+  responsibleSalesEmployee: { id: string; name: string } | null;
   isActive: boolean;
   registeredAt: string;
   currentDoctor: DoctorRef | null;

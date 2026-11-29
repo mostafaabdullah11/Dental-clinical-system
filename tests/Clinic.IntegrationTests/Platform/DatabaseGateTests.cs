@@ -38,13 +38,13 @@ public sealed class DatabaseGateTests(ApiFixture fixture)
             "audit.audit_log", "clinical.case_work_items", "clinical.implant_details", "clinical.pricing_discount_entries",
             "clinical.procedure_types", "clinical.root_canal_measurements", "clinical.treatment_cases", "clinical.treatment_records",
             "clinical.treatment_steps", "clinical.visit_corrections", "clinical.visits", "configuration.settings",
-            "crm.follow_up_contact_attempts", "crm.follow_ups", "crm.lead_statuses", "crm.leads",
+            "crm.follow_up_contact_attempts", "crm.follow_ups", "crm.lead_contact_attempts", "crm.lead_statuses", "crm.leads",
             "crm.referrals", "crm.responsibility_history", "feedback.feedback_entries", "feedback.feedback_requests",
             "finance.fixed_lab_expenses", "finance.fixed_lab_revisions", "identity.permissions", "identity.role_permissions",
             "identity.roles", "identity.user_roles", "identity.users", "infra.__EFMigrationsHistory",
             "infra.data_protection_keys", "notifications.notifications", "orthodontics.ortho_cases", "orthodontics.ortho_term_revisions",
             "patients.patient_contacts", "patients.patient_doctor_assignments", "patients.patient_medical_histories", "patients.patients",
-            "prescriptions.prescription_items", "prescriptions.prescriptions", "scheduling.appointment_arrivals", "scheduling.appointments",
+            "prescriptions.local_medications", "prescriptions.prescription_items", "prescriptions.prescriptions", "scheduling.appointment_arrivals", "scheduling.appointments",
             "scheduling.availability_ranges", "scheduling.availability_weeks", "staff.assistants", "staff.doctors",
             "staff.sales_commission_rate_history", "staff.sales_employees",
             // Task 4
@@ -55,6 +55,10 @@ public sealed class DatabaseGateTests(ApiFixture fixture)
             "orthodontics.ortho_installments", "payroll.assistant_payroll_overtime_items", "payroll.assistant_payrolls", "payroll.doctor_payroll_adjustments",
             "payroll.doctor_payroll_items", "payroll.doctor_payrolls", "payroll.sales_payroll_adjustments", "payroll.sales_payroll_commission_items",
             "payroll.sales_payrolls", "expenses.clinic_expenses", "expenses.expense_categories",
+            // Doctor module (Owner decision 2026-10-31): Manager-defined standing week, prosthetic installment months
+            "scheduling.doctor_working_schedules", "scheduling.doctor_working_hours", "finance.installment_plan_revisions",
+            // Owner decision 2026-11-14: the Doctor's open patient file (Daily Sheet presence)
+            "clinical.doctor_workspace_presence",
         }.Order(StringComparer.Ordinal), tables.Order(StringComparer.Ordinal));
 
         var everything = await fixture.Database.ColumnAsync(
@@ -147,6 +151,7 @@ public sealed class DatabaseGateTests(ApiFixture fixture)
             "staff.sales_commission_rate_history.set_by_user_id>identity.users", "staff.assistants.created_by_user_id>identity.users",
             "patients.patients.created_by_user_id>identity.users", "patients.patient_contacts.created_by_user_id>identity.users",
             "patients.patient_contacts.original_sales_employee_id>staff.sales_employees",
+            "patients.patient_contacts.responsible_sales_employee_id>staff.sales_employees",
             "patients.patient_doctor_assignments.doctor_id>staff.doctors",
             "patients.patient_doctor_assignments.previous_doctor_id>staff.doctors",
             "patients.patient_doctor_assignments.assigned_by_user_id>identity.users",
@@ -156,6 +161,10 @@ public sealed class DatabaseGateTests(ApiFixture fixture)
             "crm.follow_ups.patient_id>patients.patients", "crm.follow_ups.assigned_sales_employee_id>staff.sales_employees",
             "crm.follow_ups.created_by_user_id>identity.users",
             "crm.follow_up_contact_attempts.attempted_by_user_id>identity.users",
+            // Owner decision 2026-11-13: the Lead contact history
+            "crm.lead_contact_attempts.attempted_by_user_id>identity.users", "crm.lead_contact_attempts.appointment_id>scheduling.appointments",
+            // Owner decision 2026-11-14: the Doctor's open patient file
+            "clinical.doctor_workspace_presence.doctor_id>staff.doctors", "clinical.doctor_workspace_presence.patient_id>patients.patients",
             "crm.responsibility_history.from_sales_employee_id>staff.sales_employees",
             "crm.responsibility_history.to_sales_employee_id>staff.sales_employees",
             "crm.responsibility_history.changed_by_user_id>identity.users",
@@ -253,6 +262,15 @@ public sealed class DatabaseGateTests(ApiFixture fixture)
             "expenses.clinic_expenses.payment_method_code>configuration.payment_methods",
             "expenses.clinic_expenses.created_by_user_id>identity.users",
             "expenses.clinic_expenses.updated_by_user_id>identity.users",
+            // Doctor module (Owner decision 2026-10-31)
+            "scheduling.doctor_working_schedules.doctor_id>staff.doctors",
+            "scheduling.doctor_working_schedules.updated_by_user_id>identity.users",
+            "finance.installment_plan_revisions.treatment_case_id>clinical.treatment_cases",
+            "finance.installment_plan_revisions.patient_id>clinical.treatment_cases",
+            "finance.installment_plan_revisions.entered_by_doctor_id>staff.doctors",
+            "finance.installment_plan_revisions.entered_by_user_id>identity.users",
+            // The clinic's own medicines (Owner decision 2026-11-01)
+            "prescriptions.local_medications.created_by_user_id>identity.users",
         };
         Assert.Equal(expected.Order(), actual.Select(a => a.Split('|')[0]).Order());
         Assert.All(actual, a => Assert.EndsWith("|NO ACTION", a));
@@ -335,7 +353,18 @@ public sealed class DatabaseGateTests(ApiFixture fixture)
                 "Crm_Referrals", "Scheduling_Initial", "Clinical_Initial", "Prescriptions_Initial", "Orthodontics_Initial",
                 "Finance_FixedLabInitial", "Feedback_Initial", "Xref_Task3ForeignKeys", "Identity_Task3Permissions", "Notifications_Task3Grants",
                 "Configuration_Task4", "Staff_Attendance", "Finance_Ledger", "Orthodontics_Installments", "Payroll_Initial", "Expenses_Initial",
-                "Xref_Task4ForeignKeys", "Identity_Task4Permissions", "Infra_BackupGrants"],
+                "Xref_Task4ForeignKeys", "Identity_Task4Permissions", "Infra_BackupGrants",
+                "Scheduling_DoctorWorkingHours", "Finance_InstallmentPlans", "Xref_DoctorModuleForeignKeys", "Identity_DoctorModulePermissions",
+                "Prescriptions_CatalogItems", "Prescriptions_LocalMedications", "Expenses_OperatingCategories", "Identity_SalesPayrollSelfView",
+                "Feedback_TextOnlyEntries", "Identity_SalesFollowUpsRemoved", "Identity_ModeratorRole", "Patients_ResponsibleSales",
+                "Xref_PatientResponsibleSales", "Identity_SalesPatientRegistration",
+                "Orthodontics_MultiArea", "Clinical_TreatmentScopeRules", "Notifications_OperationalEvents", "Crm_LeadContacts",
+                "Xref_LeadContactForeignKeys", "Identity_OperationsWorkspacePermissions", "Clinical_DoctorWorkspacePresence",
+                "Xref_DoctorWorkspacePresenceForeignKeys",
+                // Owner decisions 2026-11-21 (master workflows): one module per migration.
+                "Expenses_IdempotencyKey", "Patients_RegistrationKey", "Finance_ImplantCostParts", "Identity_LabExpenseSheetsPermission",
+                // Owner decisions 2026-11-27: Crown / Abutment / Screw (additive), Sales / Reception creates its own Leads.
+                "Finance_ImplantCrownAbutmentScrew", "Identity_SalesLeadCreation"],
             applied.Select(m => m[15..]));
     }
 }

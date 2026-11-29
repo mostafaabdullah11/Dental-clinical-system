@@ -108,9 +108,14 @@ internal sealed class FeedbackNotificationValidator(DbContext db) : INotificatio
 {
     public string RelatedEntityType => NotificationEntityTypes.FeedbackRequest;
 
-    public async Task<bool> IsStillValidAsync(Guid relatedEntityId, Guid recipientUserId, CancellationToken cancellationToken) =>
-        await db.Set<FeedbackRequest>().AnyAsync(r => r.Id == relatedEntityId, cancellationToken)
-        && !await db.Set<FeedbackEntry>().AnyAsync(e => e.FeedbackRequestId == relatedEntityId, cancellationToken);
+    public async Task<bool> IsStillValidAsync(Guid relatedEntityId, Guid recipientUserId, CancellationToken cancellationToken)
+    {
+        // Owner decision 2026-11-03: a patient is done once any feedback of theirs is recorded (not only for this Visit's request).
+        var patientId = await db.Set<FeedbackRequest>().Where(r => r.Id == relatedEntityId).Select(r => (Guid?)r.PatientId)
+            .SingleOrDefaultAsync(cancellationToken);
+        return patientId is { } patient
+            && !await db.Set<FeedbackEntry>().AnyAsync(e => e.FeedbackRequestId == relatedEntityId || e.PatientId == patient, cancellationToken);
+    }
 }
 
 internal static class FeedbackLocks

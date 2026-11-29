@@ -77,6 +77,8 @@ export interface SalesAppointment {
   visitEndedAt: string | null;
   createdAt: string;
   version: string;
+  /** The patient's Sales employee (the Lead's original one, otherwise the responsible one) — Sales / Manager views only. */
+  salesName?: string | null;
 }
 
 export interface DoctorPatientRef {
@@ -109,22 +111,54 @@ export interface DoctorQueueItem {
   arrivedAt: string;
 }
 
+/** One range of a Doctor's standing week (weekday 0 = Sunday … 6 = Saturday), defined by the Manager only. */
+export interface WorkingHoursRange {
+  weekday: number;
+  start: string;
+  end: string;
+}
+
+export interface WorkingSchedule {
+  doctorId: string;
+  defined: boolean;
+  ranges: WorkingHoursRange[];
+  updatedAt: string | null;
+  version: string | null;
+}
+
+/** The Doctor's read-only week: effective hours per day (a published week, else the standing week) and the standing week. */
 export interface DoctorSchedule {
   weekStart: string;
   published: boolean;
   ranges: AvailabilityRange[];
   appointments: DoctorAppointment[];
+  workingHours: WorkingHoursRange[];
+}
+
+/** The Doctor's day (live stream and start page): today's queue and today's own appointments, Doctor DTOs only. */
+export interface DoctorToday {
+  date: string;
+  queue: DoctorQueueItem[];
+  appointments: DoctorAppointment[];
 }
 
 // ---- Clinical (Doctor audience) ----
 
+/** A catalog condition on another field: it equals a value, or (a `multi` field) contains it. */
+export interface OptionCondition {
+  field: string;
+  equals?: string;
+  contains?: string;
+}
+
 export interface OptionField {
   name: string;
-  kind: 'enum' | 'text';
+  /** `multi` = one or more of `values`, stored comma-separated (Orthodontics: upper arch, lower arch, appliance). */
+  kind: 'enum' | 'multi' | 'text';
   values?: string[];
   required?: boolean;
-  requiredWhen?: { field: string; equals: string };
-  allowedWhen?: { field: string; equals: string };
+  requiredWhen?: OptionCondition;
+  allowedWhen?: OptionCondition;
 }
 
 export interface ProcedureType {
@@ -132,7 +166,12 @@ export interface ProcedureType {
   name: string;
   category: string;
   labModel: 'General' | 'Fixed';
-  optionDefinition: { teeth: 'none' | 'optional' | 'single' | 'required'; fields: OptionField[] };
+  optionDefinition: {
+    teeth: 'none' | 'optional' | 'single' | 'required';
+    /** `none` = recorded on teeth only; `fullMouth` = always the whole mouth, nothing to choose. Absent = a free area may be given. */
+    area?: 'none' | 'fullMouth';
+    fields: OptionField[];
+  };
 }
 
 export interface Step {
@@ -238,6 +277,7 @@ export const stepLabels: Record<string, string> = {
   AccessCavity: 'فتح التجويف',
   MechanicalPreparation: 'التحضير الميكانيكي',
   Obturation: 'الحشو النهائي للقنوات',
+  /** History only (Owner decision 2026-11-01: Post & Core is no longer offered; earlier records stay readable). */
   PostAndCore: 'الوتد والقلب',
 };
 
@@ -252,6 +292,7 @@ export const optionLabels: Record<string, string> = {
   name: 'الاسم',
   details: 'التفاصيل',
   area: 'المنطقة',
+  areas: 'التقويم',
   appliance_type: 'نوع الجهاز',
   GIC: 'زجاجي أيونومر (GIC)',
   Composite: 'كومبوزيت',
@@ -265,8 +306,9 @@ export const optionLabels: Record<string, string> = {
   Emax: 'إي ماكس',
   Complete: 'كامل',
   Partial: 'جزئي',
-  FlexibleAcrylic: 'أكريليك مرن',
-  StandardAcrylic: 'أكريليك عادي',
+  // Owner decision 2026-11-13: the two removable materials read «مرن» and «أكريليك»; the stored codes are unchanged.
+  FlexibleAcrylic: 'مرن',
+  StandardAcrylic: 'أكريليك',
   Basic: 'أساسي',
   HighQuality: 'جودة عالية',
   UpperArch: 'الفك العلوي',
@@ -275,6 +317,14 @@ export const optionLabels: Record<string, string> = {
 };
 
 export const label = (code: string) => optionLabels[code] ?? code;
+
+/** A stored detail value as text: a multi-value detail («UpperArch,LowerArch») reads «الفك العلوي + الفك السفلي». */
+export const detailLabel = (value: string) => value.split(',').map(label).join(' + ');
+
+/** The Orthodontics options of a case: every selected one (new cases) or the single earlier one. */
+export function orthoAreasOf(ortho: { area: string; areas?: string[] | null }): string[] {
+  return ortho.areas && ortho.areas.length > 0 ? ortho.areas : [ortho.area];
+}
 
 export interface PricingLineSales {
   lineId: string;
@@ -307,7 +357,10 @@ export interface SalesClinicalSummary {
 
 export interface OrthoCase {
   treatmentCaseId: string;
+  /** The first selected option (kept for earlier one-option cases). */
   area: string;
+  /** Every selected option: one or more of UpperArch, LowerArch, Appliance. */
+  areas: string[];
   applianceType: string | null;
   terms: { revisionNumber: number; grossTotalPrice: string; depositAmount: string; numberOfMonths: number; enteredAt: string };
   chargeEstablished: boolean;
@@ -319,6 +372,10 @@ export interface FixedLab {
   currentAmount: string | null;
   revisionNumber: number | null;
   enteredAt: string | null;
+  /** Crown / Abutment / Screw of an Implant; null for prosthetics and for earlier implants. */
+  implantParts?: import('../lib/treatmentDraft').SavedImplantParts | null;
+  /** An Implant entered with the earlier breakdown (shown under its own labels); null otherwise. */
+  legacyImplantParts?: import('../lib/treatmentDraft').EarlierImplantParts | null;
 }
 
 // ---- Prescriptions ----
@@ -331,6 +388,55 @@ export interface MedicationItem {
   frequency: string | null;
   duration: string | null;
   instructions: string | null;
+  /** The structured catalog product; null = an explicit custom (not listed) medicine. */
+  catalogCode: string | null;
+  isCustom: boolean;
+}
+
+// ---- Structured prescription catalog (Owner decision 2026-11-01) ----
+
+export type MedicationForm = 'Tablet' | 'Capsule' | 'Syrup' | 'Suspension' | 'Mouthwash' | 'Gel' | 'Paste';
+
+export interface CatalogVariant {
+  strength: string;
+  displayName: string;
+}
+
+export interface CatalogProduct {
+  code: string;
+  brand: string;
+  generic: string;
+  manufacturer: string;
+  category: string;
+  form: MedicationForm;
+  pediatric: boolean;
+  variants: CatalogVariant[];
+  defaultDose: string;
+  defaultFrequency: string;
+  defaultDuration: string;
+  suggestedInstructions: string[];
+  /** Added by the clinic through «إضافة علاج غير موجود» (code «local:…»), reusable by every prescriber. */
+  local: boolean;
+}
+
+export interface PrescriptionCatalog {
+  categories: { code: string; label: string }[];
+  products: CatalogProduct[];
+  choices: { dosesByForm: Record<string, string[]>; frequencies: string[]; durations: string[]; instructions: string[]; instructionsByForm: Record<string, string[]> };
+}
+
+// ---- The Doctor's recent patients (Owner decision 2026-11-01) ----
+
+export interface DoctorRecentPatient {
+  id: string;
+  patientCode: string;
+  fullName: string;
+  ageDisplay: AgeDisplay;
+  lastVisitId: string;
+  lastVisitAt: string;
+  lastVisitStatus: VisitDetail['status'];
+  lastTreatments: string[];
+  visitCount: number;
 }
 
 export interface Prescription {
@@ -403,28 +509,27 @@ export interface SalesReferral {
   referringDoctorName: string;
   createdAt: string;
   version: string;
+  /** The patient's next live appointment (Owner decision 2026-11-15), so a referral is not booked twice by mistake. */
+  nextBooking?: { appointmentId: string; startAt: string; durationMinutes: number; status: string; doctorName: string } | null;
 }
 
 // ---- Feedback ----
 
-export type FeedbackRequestState = 'Pending' | 'Sent' | 'Submitted';
-
-export const feedbackStateLabels: Record<FeedbackRequestState, string> = {
-  Pending: 'بانتظار الإرسال',
-  Sent: 'تم الإرسال',
-  Submitted: 'تم التقييم',
-};
-
-export interface FeedbackQueueItem {
-  id: string;
-  patient: { id: string; patientCode: string; fullName: string; phone: string | null; whatsapp: string | null };
+/** «التقييمات» (owner decision 2026-11-03): a patient with a finalized Visit and no recorded feedback; the latest Visit's Doctor and time. */
+export interface PatientWithoutFeedback {
+  patient: { id: string; patientCode: string; fullName: string };
   doctor: NamedRef;
-  visitId: string;
-  status: FeedbackRequestState;
-  linkPrepared: boolean;
-  linkSentAt: string | null;
-  deliveryChannel: string | null;
-  createdAt: string;
+  lastVisitAt: string;
+}
+
+/** A recorded feedback as Sales / Reception reads it: what the patient said about a Doctor (older patient-web entries may carry a rating). */
+export interface RecordedFeedback {
+  id: string;
+  patient: { id: string; patientCode: string; fullName: string };
+  doctor: NamedRef;
+  comment: string | null;
+  rating: number | null;
+  recordedAt: string;
 }
 
 export interface FeedbackResult {
@@ -433,7 +538,7 @@ export interface FeedbackResult {
   doctor: NamedRef;
   patient: { id: string; patientCode: string; fullName: string };
   visitId: string | null;
-  rating: number;
+  rating: number | null;
   comment: string | null;
   recordedAt: string;
 }
@@ -462,7 +567,19 @@ export const notificationTypeLabels: Record<string, string> = {
   NewDoctorReferral: 'تحويل جديد من طبيب',
   OutstandingPaymentFollowUp: 'متابعة مبلغ متبقٍ',
   PendingFollowUp: 'متابعة مستحقة',
-  FeedbackRequestPending: 'طلب تقييم بانتظار الإرسال',
+  FeedbackRequestPending: 'مريض بانتظار تسجيل تقييم',
+  // Operational events (Owner decision 2026-11-13)
+  LeadAssigned: 'عميل محتمل جديد مُسند إليك',
+  LeadReassignedAway: 'نُقل عميل محتمل إلى زميل',
+  LeadUpdated: 'تعديل على عميل محتمل لديك',
+  LeadConverted: 'تحويل عميل محتمل إلى مريض',
+  PatientAssigned: 'مريض جديد مُسند إليك',
+  AppointmentBooked: 'حجز موعد جديد',
+  AppointmentRescheduled: 'تغيير موعد',
+  AppointmentCancelled: 'إلغاء موعد',
+  DoctorNextAppointment: 'موعد قادم حدده الطبيب',
+  DoctorScheduleChanged: 'تغيير في مواعيد عمل طبيب',
+  PatientBalanceDue: 'مبلغ متبقٍ بعد انتهاء زيارة',
 };
 
 export const discountRoleLabels: Record<string, string> = {

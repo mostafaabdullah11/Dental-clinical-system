@@ -1,5 +1,6 @@
 using Clinic.Modules.Clinical.Contracts;
 using Clinic.Modules.Configuration.Contracts;
+using Clinic.Modules.Finance.Contracts;
 using Clinic.Modules.Finance.Domain;
 using Clinic.Modules.Finance.Infrastructure;
 using Clinic.Modules.Patients.Contracts;
@@ -34,7 +35,13 @@ public sealed record AdjustChargeRequest(string Kind, decimal AmountDelta, strin
 
 public sealed record LabPercentageRequest(decimal Percentage, string? Reason);
 
-public sealed record ReviseFixedLabRequest(decimal Amount, string Reason);
+/// <summary>The revised amount is always sent explicitly (Owner decision 2026-11-13): a request without it is refused, never read as zero.</summary>
+/// <summary>
+/// A Manager revision (FR-LAB-007). An Implant case is revised with its three parts — Owner decision 2026-11-27: Crown, Abutment, Screw (the
+/// amount is their sum, so a total and its breakdown can never disagree); Fixed / Removable Prosthetics with the single amount as before.
+/// </summary>
+public sealed record ReviseFixedLabRequest(decimal? Amount, string Reason, decimal? CrownAmount = null, decimal? AbutmentAmount = null,
+    decimal? ScrewAmount = null);
 
 internal sealed class RecordPaymentRequestValidator : AbstractValidator<RecordPaymentRequest>
 {
@@ -117,6 +124,9 @@ internal sealed class ReviseFixedLabRequestValidator : AbstractValidator<ReviseF
     public ReviseFixedLabRequestValidator()
     {
         RuleFor(x => x.Amount).GreaterThanOrEqualTo(0).WithErrorCode(FieldErrorCodes.OutOfRange).TwoDecimals();
+        RuleFor(x => x.CrownAmount).GreaterThanOrEqualTo(0).WithErrorCode(FieldErrorCodes.OutOfRange).TwoDecimals();
+        RuleFor(x => x.AbutmentAmount).GreaterThanOrEqualTo(0).WithErrorCode(FieldErrorCodes.OutOfRange).TwoDecimals();
+        RuleFor(x => x.ScrewAmount).GreaterThanOrEqualTo(0).WithErrorCode(FieldErrorCodes.OutOfRange).TwoDecimals();
         RuleFor(x => x.Reason).NotEmpty().MaximumLength(500);
     }
 }
@@ -132,10 +142,11 @@ public sealed record SalesChargeDto(
 
 public sealed record CreditEntryDto(Guid Id, string Kind, decimal Amount, DateTimeOffset CreatedAt);
 
+/// <summary>Patient-facing balance; <c>InstallmentPlans</c> = prosthetic installment plans to collect (never the internal Lab Cost).</summary>
 [ContactData]
 public sealed record PatientBalanceDto(
     FinancePatientContactRef Patient, decimal Billed, decimal Collected, decimal Outstanding, decimal CreditBalance, IReadOnlyList<SalesChargeDto> Charges,
-    IReadOnlyList<CreditEntryDto> CreditEntries);
+    IReadOnlyList<CreditEntryDto> CreditEntries, IReadOnlyList<InstallmentPlanDto> InstallmentPlans);
 
 public sealed record PaymentAllocationLineDto(Guid AllocationId, Guid ChargeId, string ProcedureName, decimal Amount, string Source, Guid? ReversesAllocationId);
 
@@ -146,12 +157,16 @@ public sealed record PaymentHistoryItemDto(
 [ContactData]
 public sealed record OutstandingBalanceItemDto(FinancePatientContactRef Patient, decimal Outstanding, int OpenCharges, DateTimeOffset OldestChargeAt);
 
-// ---------- Doctor own-work DTO (own work only; no other Doctor, no clinic totals, no contact) ----------
+/// <summary>One section of the remaining balances: per patient, only that section's open charges (amount, count and oldest).</summary>
+[ContactData]
+public sealed record OutstandingSectionDto(IReadOnlyList<OutstandingBalanceItemDto> Patients, int PatientCount, decimal Total);
 
-public sealed record DoctorOwnWorkDto(
-    Guid ChargeId, Guid WorkItemId, Guid TreatmentCaseId, Guid VisitId, FinancePatientRef Patient, string ProcedureName, DateTimeOffset ChargedAt,
-    decimal OriginalPrice, decimal Discount, decimal FinalPrice, decimal Collected, decimal Remaining, decimal DoctorPercentage, decimal Entitled,
-    decimal Recognized, decimal PendingEntitlement, decimal ClinicShare, decimal Lab, string LabModel, decimal? LabCoveredSoFar, decimal? FixedLabAmount);
+/// <summary>
+/// Owner decision 2026-11-03: the remaining balances in two sections — the Orthodontic case charges, and every other charge. Each open
+/// charge belongs to exactly one section, so a patient with both kinds appears in both with each section's own amount (never twice).
+/// </summary>
+[ContactData]
+public sealed record OutstandingBalancesDto(OutstandingSectionDto Orthodontics, OutstandingSectionDto OtherTreatments);
 
 // ---------- Manager DTOs ----------
 
@@ -161,9 +176,13 @@ public sealed record ManagerChargeDto(
     decimal Billed, decimal Collected, decimal Outstanding, bool IsOrtho, decimal DoctorEntitled, decimal DoctorRecognized, decimal PendingEntitlement,
     decimal Lab, decimal ClinicShare);
 
+/// <summary>
+/// A payment in the Manager's list. <c>DoctorAllocated</c> (Owner decision 2026-11-21, the list filtered by one Doctor): the part of the payment
+/// allocated to that Doctor's charges (signed); null when the list is not filtered by a Doctor.
+/// </summary>
 public sealed record ManagerPaymentDto(
     Guid Id, FinancePatientRef Patient, string Kind, decimal Amount, string Method, DateTimeOffset PaidAt, Guid ReceivedByUserId, Guid? ReversesPaymentId,
-    Guid? CorrectionId, IReadOnlyList<PaymentAllocationLineDto> Allocations, decimal CreditAmount);
+    Guid? CorrectionId, IReadOnlyList<PaymentAllocationLineDto> Allocations, decimal CreditAmount, decimal? DoctorAllocated = null);
 
 public sealed record PatientCreditBalanceDto(FinancePatientRef Patient, decimal CreditBalance);
 
@@ -172,10 +191,13 @@ public sealed record PendingEntitlementDto(FinanceDoctorRef Doctor, Guid ChargeI
 
 public sealed record LabPercentageDto(decimal? Current, IReadOnlyList<LabPercentageRevisionInfo> History);
 
-public sealed record FixedLabRevisionDto(int RevisionNumber, decimal Amount, string EnteredByRole, DateTimeOffset EnteredAt, string? Reason);
+/// <summary>One revision; an Implant's Crown / Abutment / Screw, or the earlier breakdown under its own labels (never both).</summary>
+public sealed record FixedLabRevisionDto(int RevisionNumber, decimal Amount, string EnteredByRole, DateTimeOffset EnteredAt, string? Reason,
+    ImplantCostParts? ImplantParts = null, LegacyImplantCostParts? LegacyImplantParts = null);
 
+/// <summary>The Manager's Fixed Lab view; <c>IsImplant</c> tells the revision form to ask for Crown / Abutment / Screw («مصاريف زراعة»).</summary>
 public sealed record ManagerFixedLabDto(Guid TreatmentCaseId, FinancePatientRef Patient, string ProcedureName, decimal? CurrentAmount, decimal LabCoveredSoFar,
-    IReadOnlyList<FixedLabRevisionDto> Revisions);
+    IReadOnlyList<FixedLabRevisionDto> Revisions, bool IsImplant = false);
 
 internal static class IdempotencyKeys
 {
@@ -199,7 +221,7 @@ internal static class SalesFinanceEndpoints
         sales.MapGet("/patients/{id:guid}/payments", PaymentsAsync).RequirePermission(PermissionKeys.FinancePatientBalanceRead)
             .Produces<List<PaymentHistoryItemDto>>();
         sales.MapGet("/outstanding-balances", OutstandingAsync).RequirePermission(PermissionKeys.FinancePatientBalanceRead)
-            .Produces<List<OutstandingBalanceItemDto>>();
+            .Produces<OutstandingBalancesDto>();
     }
 
     private static async Task<IResult> RecordAsync(RecordPaymentRequest body, HttpRequest request, PaymentCommands commands, CancellationToken ct)
@@ -213,7 +235,7 @@ internal static class SalesFinanceEndpoints
         Results.Ok(await commands.ApplyCreditAsync(id, body.ChargeId!.Value, body.Amount, IdempotencyKeys.Require(request), ct));
 
     private static async Task<IResult> BalanceAsync(Guid id, DbContext db, FinanceViews views, FinanceLedger ledger, IPatientDirectory patients,
-        IPatientContactDirectory contacts, CancellationToken ct)
+        IPatientContactDirectory contacts, InstallmentPlanViews plans, CancellationToken ct)
     {
         var patient = (await patients.FindManyAsync([id], ct)).GetValueOrDefault(id) ?? throw AppException.NotFound();
         var phone = (await contacts.FindManyAsync([id], ct)).GetValueOrDefault(id)?.Phone;
@@ -222,28 +244,38 @@ internal static class SalesFinanceEndpoints
             .Select(c => new CreditEntryDto(c.Id, c.EntryKind, c.Amount, c.CreatedAt)).ToListAsync(ct);
         return Results.Ok(new PatientBalanceDto(new FinancePatientContactRef(id, patient.PatientCode, patient.FullName, phone),
             charges.Sum(c => c.Billed), charges.Sum(c => c.Collected), charges.Sum(c => c.Outstanding), credit.Sum(c => c.Amount),
-            charges.Select(ToSales).ToList(), credit));
+            charges.Select(ToSales).ToList(), credit, (await plans.PlansAsync(id, ct)).Select(p => p.Plan).ToList()));
     }
 
     private static async Task<IResult> PaymentsAsync(Guid id, DbContext db, IClinicalVisitAccess clinical, CancellationToken ct) =>
         Results.Ok(await PaymentHistory.ForPatientsAsync(db, clinical, db.Set<Payment>().Where(p => p.PatientId == id), ct) is var rows
             ? rows.Select(r => r.Item).ToList() : []);
 
-    private static async Task<IResult> OutstandingAsync(DbContext db, FinanceLedger ledger, IPatientDirectory patients, IPatientContactDirectory contacts,
-        CancellationToken ct)
+    private static async Task<IResult> OutstandingAsync(DbContext db, FinanceLedger ledger, IOrthoChargeRegistry ortho, IPatientDirectory patients,
+        IPatientContactDirectory contacts, CancellationToken ct)
     {
         var charges = await db.Set<PatientCharge>().AsNoTracking().Select(c => new { c.Id, c.PatientId, c.ChargedAt }).ToListAsync(ct);
         var balances = await ledger.BalancesAsync(charges.Select(c => c.Id), ct);
-        var open = charges.Where(c => balances[c.Id].Outstanding > 0).GroupBy(c => c.PatientId).ToList();
-        var refs = await patients.FindManyAsync(open.Select(g => g.Key), ct);
-        var phones = await contacts.FindManyAsync(open.Select(g => g.Key), ct);
-        return Results.Ok(open.Select(g =>
+        var open = charges.Where(c => balances[c.Id].Outstanding > 0).ToList();
+        var orthoCharges = await ortho.OrthoChargeIdsAsync(open.Select(c => c.Id).ToList(), ct);
+        var patientIds = open.Select(c => c.PatientId).Distinct().ToList();
+        var refs = await patients.FindManyAsync(patientIds, ct);
+        var phones = await contacts.FindManyAsync(patientIds, ct);
+
+        // Per patient, only the section's own charges; largest amount first, then the oldest debt, then the code (deterministic).
+        OutstandingSectionDto Section(bool orthodontic)
         {
-            var p = refs.GetValueOrDefault(g.Key);
-            return new OutstandingBalanceItemDto(new FinancePatientContactRef(g.Key, p?.PatientCode ?? string.Empty, p?.FullName ?? string.Empty,
-                    phones.GetValueOrDefault(g.Key)?.Phone),
-                g.Sum(c => balances[c.Id].Outstanding), g.Count(), g.Min(c => c.ChargedAt));
-        }).OrderByDescending(x => x.Outstanding).ToList());
+            var items = open.Where(c => orthoCharges.Contains(c.Id) == orthodontic).GroupBy(c => c.PatientId).Select(g =>
+            {
+                var p = refs.GetValueOrDefault(g.Key);
+                return new OutstandingBalanceItemDto(new FinancePatientContactRef(g.Key, p?.PatientCode ?? string.Empty, p?.FullName ?? string.Empty,
+                        phones.GetValueOrDefault(g.Key)?.Phone),
+                    g.Sum(c => balances[c.Id].Outstanding), g.Count(), g.Min(c => c.ChargedAt));
+            }).OrderByDescending(x => x.Outstanding).ThenBy(x => x.OldestChargeAt).ThenBy(x => x.Patient.PatientCode, StringComparer.Ordinal).ToList();
+            return new OutstandingSectionDto(items, items.Count, items.Sum(i => i.Outstanding));
+        }
+
+        return Results.Ok(new OutstandingBalancesDto(Section(orthodontic: true), Section(orthodontic: false)));
     }
 
     internal static SalesChargeDto ToSales(ChargeView v) =>
@@ -256,7 +288,7 @@ internal static class PaymentHistory
     public static async Task<List<(Payment Payment, PaymentHistoryItemDto Item)>> ForPatientsAsync(DbContext db, IClinicalVisitAccess clinical,
         IQueryable<Payment> query, CancellationToken ct)
     {
-        var payments = await query.AsNoTracking().OrderByDescending(p => p.PaidAt).Take(1000).ToListAsync(ct);
+        var payments = await query.AsNoTracking().OrderByDescending(p => p.PaidAt).Take(5000).ToListAsync(ct);
         var ids = payments.Select(p => p.Id).ToList();
         var allocations = await db.Set<PaymentAllocation>().AsNoTracking().Where(a => ids.Contains(a.PaymentId)).OrderBy(a => a.AllocationSeq).ToListAsync(ct);
         var chargeIds = allocations.Select(a => a.ChargeId).Distinct().ToList();
@@ -269,51 +301,6 @@ internal static class PaymentHistory
             allocations.Where(a => a.PaymentId == p.Id)
                 .Select(a => new PaymentAllocationLineDto(a.Id, a.ChargeId, Name(a.ChargeId), a.Amount, a.AllocationSource, a.ReversesAllocationId)).ToList(),
             credit.GetValueOrDefault(p.Id), p.ReversesPaymentId, p.CorrectionId))).ToList();
-    }
-}
-
-/// <summary>FR-FIN-029: the Doctor's own work only — the query starts from performing_doctor_id = principal; no id is accepted.</summary>
-internal static class DoctorFinanceEndpoints
-{
-    public static void Map(RouteGroupBuilder doctor)
-    {
-        doctor.MapGet("/me/work-items", ListAsync).RequirePermission(PermissionKeys.FinanceOwnWorkRead).Produces<List<DoctorOwnWorkDto>>();
-        doctor.MapGet("/me/work-items/{id:guid}", GetAsync).RequirePermission(PermissionKeys.FinanceOwnWorkRead).Produces<DoctorOwnWorkDto>();
-    }
-
-    private static async Task<IResult> ListAsync(DbContext db, ICurrentStaff staff, FinanceViews views, DistributionEngine engine, IPatientDirectory patients,
-        CancellationToken ct)
-    {
-        var own = await staff.DoctorIdAsync(ct) ?? throw AppException.NotFound();
-        return Results.Ok(await ProjectAsync(await views.ChargesAsync(db.Set<PatientCharge>().Where(c => c.PerformingDoctorId == own), ct), views, engine, patients, ct));
-    }
-
-    private static async Task<IResult> GetAsync(Guid id, DbContext db, ICurrentStaff staff, FinanceViews views, DistributionEngine engine, IPatientDirectory patients,
-        CancellationToken ct)
-    {
-        var own = await staff.DoctorIdAsync(ct) ?? throw AppException.NotFound();
-        var rows = await views.ChargesAsync(db.Set<PatientCharge>().Where(c => c.PerformingDoctorId == own && (c.CaseWorkItemId == id || c.Id == id)), ct);
-        return rows.Count == 0 ? throw AppException.NotFound() : Results.Ok((await ProjectAsync(rows, views, engine, patients, ct))[0]);
-    }
-
-    private static async Task<List<DoctorOwnWorkDto>> ProjectAsync(List<ChargeView> rows, FinanceViews views, DistributionEngine engine, IPatientDirectory patients,
-        CancellationToken ct)
-    {
-        var refs = await patients.FindManyAsync(rows.Select(r => r.Charge.PatientId), ct);
-        var result = new List<DoctorOwnWorkDto>();
-        foreach (var v in rows)
-        {
-            var c = v.Charge;
-            var isFixed = c.LabModel == LabModels.Fixed;
-            var p = refs.GetValueOrDefault(c.PatientId);
-            result.Add(new DoctorOwnWorkDto(c.Id, c.CaseWorkItemId!.Value, c.TreatmentCaseId!.Value, c.VisitId,
-                new FinancePatientRef(c.PatientId, p?.PatientCode ?? string.Empty, p?.FullName ?? string.Empty), v.ProcedureName, c.ChargedAt, c.OriginalPrice,
-                c.DiscountAmount, v.Billed, v.Collected, v.Outstanding, c.DoctorPercentageSnapshot!.Value, v.Entitled, v.Recognized, v.Entitled - v.Recognized,
-                v.Clinic, v.Lab, c.LabModel!, isFixed ? await views.LabCoveredForCaseAsync(c.TreatmentCaseId.Value, ct) : null,
-                isFixed ? await engine.FixedLabAmountAsync(c.TreatmentCaseId.Value, ct) : null));
-        }
-
-        return result;
     }
 }
 
@@ -377,24 +364,40 @@ internal static class ManagerFinanceEndpoints
     {
         var expense = await db.Set<FixedLabExpense>().AsNoTracking().SingleOrDefaultAsync(f => f.TreatmentCaseId == caseId, ct) ?? throw AppException.NotFound();
         var revisions = await db.Set<FixedLabRevision>().AsNoTracking().Where(r => r.FixedLabExpenseId == expense.Id).OrderBy(r => r.RevisionNumber)
-            .Select(r => new FixedLabRevisionDto(r.RevisionNumber, r.Amount, r.EnteredByRole, r.EnteredAt, r.Reason)).ToListAsync(ct);
+            .ToListAsync(ct);
+        var history = revisions.Select(r => new FixedLabRevisionDto(r.RevisionNumber, r.Amount, r.EnteredByRole, r.EnteredAt, r.Reason, FinanceModule.PartsOf(r),
+                FinanceModule.LegacyPartsOf(r)))
+            .ToList();
         var name = (await clinical.ProcedureNamesAsync([caseId], ct)).GetValueOrDefault(caseId) ?? string.Empty;
         var p = (await patients.FindManyAsync([expense.PatientId], ct)).GetValueOrDefault(expense.PatientId);
         return Results.Ok(new ManagerFixedLabDto(caseId, new FinancePatientRef(expense.PatientId, p?.PatientCode ?? "", p?.FullName ?? ""), name,
-            revisions.LastOrDefault()?.Amount, await views.LabCoveredForCaseAsync(caseId, ct), revisions));
+            history.LastOrDefault()?.Amount, await views.LabCoveredForCaseAsync(caseId, ct), history,
+            (await clinical.FindCaseAsync(caseId, ct))?.ProcedureCode == FixedLabAmounts.ImplantCode));
     }
 
     private static async Task<IResult> ReviseFixedLabAsync(Guid caseId, ReviseFixedLabRequest body, CorrectionCommands commands, DbContext db, FinanceViews views,
         IClinicalVisitAccess clinical, IPatientDirectory patients, CancellationToken ct)
     {
-        await commands.ReviseFixedLabAsync(caseId, body.Amount, body.Reason.Trim(), ct);
+        var procedure = (await clinical.FindCaseAsync(caseId, ct))?.ProcedureCode ?? throw AppException.NotFound();
+        var (amount, parts) = FixedLabAmounts.Resolve(procedure, body.Amount, body.CrownAmount, body.AbutmentAmount, body.ScrewAmount);
+        await commands.ReviseFixedLabAsync(caseId, amount, body.Reason.Trim(), ct, parts);
         return await FixedLabAsync(caseId, db, views, clinical, patients, ct);
     }
 
-    private static async Task<IResult> ChargesAsync(Guid? patientId, Guid? doctorId, DateTimeOffset? from, DateTimeOffset? to, bool? openOnly, DbContext db,
-        FinanceViews views, IPatientDirectory patients, CancellationToken ct)
+    /// <summary>
+    /// The Manager's charges. Owner decision 2026-11-21: <c>doctorId</c> = the performing Doctor (who owns the work financially);
+    /// <c>salesEmployeeId</c> = patients whose persisted attribution is a Lead of that Original Sales Employee (Walk-In never matches).
+    /// </summary>
+    private static async Task<IResult> ChargesAsync(Guid? patientId, Guid? doctorId, Guid? salesEmployeeId, DateTimeOffset? from, DateTimeOffset? to,
+        bool? openOnly, DbContext db, FinanceViews views, IPatientDirectory patients, IPatientAttributionSource attribution, CancellationToken ct)
     {
         var query = db.Set<PatientCharge>().AsQueryable();
+        if (salesEmployeeId is { } sales)
+        {
+            var attributed = await attribution.LeadPatientsOfAsync(sales, ct);
+            query = query.Where(c => attributed.Contains(c.PatientId));
+        }
+
         if (patientId is not null)
         {
             query = query.Where(c => c.PatientId == patientId);
@@ -405,17 +408,18 @@ internal static class ManagerFinanceEndpoints
             query = query.Where(c => c.PerformingDoctorId == doctorId);
         }
 
-        if (from is not null)
+        // An instant with any offset is the same moment; PostgreSQL timestamptz parameters are written in UTC.
+        if (from?.ToUniversalTime() is { } start)
         {
-            query = query.Where(c => c.ChargedAt >= from);
+            query = query.Where(c => c.ChargedAt >= start);
         }
 
-        if (to is not null)
+        if (to?.ToUniversalTime() is { } end)
         {
-            query = query.Where(c => c.ChargedAt < to);
+            query = query.Where(c => c.ChargedAt < end);
         }
 
-        var rows = await views.ChargesAsync(query.OrderByDescending(c => c.ChargedAt).Take(1000), ct);
+        var rows = await views.ChargesAsync(query.OrderByDescending(c => c.ChargedAt).Take(5000), ct);
         if (openOnly == true)
         {
             rows = rows.Where(r => r.Outstanding > 0).ToList();
@@ -432,39 +436,73 @@ internal static class ManagerFinanceEndpoints
         }).ToList());
     }
 
-    private static async Task<IResult> PaymentsAsync(Guid? patientId, DateTimeOffset? from, DateTimeOffset? to, DbContext db, IClinicalVisitAccess clinical,
-        IPatientDirectory patients, CancellationToken ct)
+    /// <summary>
+    /// The Manager's payments. Owner decision 2026-11-21: <c>doctorId</c> keeps the payments with an allocation to a charge that Doctor
+    /// performed (and reports that part as <c>doctorAllocated</c>); <c>salesEmployeeId</c> keeps the payments of that employee's Lead patients.
+    /// </summary>
+    private static async Task<IResult> PaymentsAsync(Guid? patientId, Guid? doctorId, Guid? salesEmployeeId, DateTimeOffset? from, DateTimeOffset? to,
+        DbContext db, IClinicalVisitAccess clinical, IPatientDirectory patients, IPatientAttributionSource attribution, CancellationToken ct)
     {
         var query = db.Set<Payment>().AsQueryable();
+        if (salesEmployeeId is { } sales)
+        {
+            var attributed = await attribution.LeadPatientsOfAsync(sales, ct);
+            query = query.Where(p => attributed.Contains(p.PatientId));
+        }
+
+        if (doctorId is { } doctor)
+        {
+            query = query.Where(p => db.Set<PaymentAllocation>().Any(a => a.PaymentId == p.Id
+                && db.Set<PatientCharge>().Any(c => c.Id == a.ChargeId && c.PerformingDoctorId == doctor)));
+        }
+
         if (patientId is not null)
         {
             query = query.Where(p => p.PatientId == patientId);
         }
 
-        if (from is not null)
+        if (from?.ToUniversalTime() is { } start)
         {
-            query = query.Where(p => p.PaidAt >= from);
+            query = query.Where(p => p.PaidAt >= start);
         }
 
-        if (to is not null)
+        if (to?.ToUniversalTime() is { } end)
         {
-            query = query.Where(p => p.PaidAt < to);
+            query = query.Where(p => p.PaidAt < end);
         }
 
         var rows = await PaymentHistory.ForPatientsAsync(db, clinical, query, ct);
         var refs = await patients.FindManyAsync(rows.Select(r => r.Payment.PatientId), ct);
+        var doctorCharges = new HashSet<Guid>();
+        if (doctorId is { } own)
+        {
+            var chargeIds = rows.SelectMany(r => r.Item.Allocations.Select(a => a.ChargeId)).Distinct().ToList();
+            doctorCharges = (await db.Set<PatientCharge>().AsNoTracking().Where(c => chargeIds.Contains(c.Id) && c.PerformingDoctorId == own)
+                .Select(c => c.Id).ToListAsync(ct)).ToHashSet();
+        }
+
         return Results.Ok(rows.Select(r =>
         {
             var p = refs.GetValueOrDefault(r.Payment.PatientId);
             return new ManagerPaymentDto(r.Payment.Id, new FinancePatientRef(r.Payment.PatientId, p?.PatientCode ?? "", p?.FullName ?? ""), r.Payment.Kind,
                 r.Payment.Amount, r.Payment.PaymentMethodCode, r.Payment.PaidAt, r.Payment.ReceivedByUserId, r.Payment.ReversesPaymentId, r.Payment.CorrectionId,
-                r.Item.Allocations, r.Item.CreditAmount);
+                r.Item.Allocations, r.Item.CreditAmount,
+                doctorId is null ? null : r.Item.Allocations.Where(a => doctorCharges.Contains(a.ChargeId)).Sum(a => a.Amount));
         }).ToList());
     }
 
-    private static async Task<IResult> CreditAsync(DbContext db, IPatientDirectory patients, CancellationToken ct)
+    /// <summary>Patient Credit balances; Owner decision 2026-11-21: <c>salesEmployeeId</c> keeps that employee's Lead patients (credit has no Doctor).</summary>
+    private static async Task<IResult> CreditAsync(Guid? salesEmployeeId, DbContext db, IPatientDirectory patients, IPatientAttributionSource attribution,
+        CancellationToken ct)
     {
-        var balances = await db.Set<PatientCreditEntry>().AsNoTracking().GroupBy(c => c.PatientId).Select(g => new { g.Key, Sum = g.Sum(c => c.Amount) })
+        var entries = db.Set<PatientCreditEntry>().AsNoTracking();
+        if (salesEmployeeId is { } sales)
+        {
+            var attributed = await attribution.LeadPatientsOfAsync(sales, ct);
+            entries = entries.Where(c => attributed.Contains(c.PatientId));
+        }
+
+        var balances = await entries.GroupBy(c => c.PatientId).Select(g => new { g.Key, Sum = g.Sum(c => c.Amount) })
             .Where(x => x.Sum != 0).ToListAsync(ct);
         var refs = await patients.FindManyAsync(balances.Select(b => b.Key), ct);
         return Results.Ok(balances.Select(b =>
@@ -474,10 +512,16 @@ internal static class ManagerFinanceEndpoints
         }).OrderByDescending(x => x.CreditBalance).ToList());
     }
 
-    private static async Task<IResult> PendingAsync(DbContext db, FinanceViews views, IPatientDirectory patients, CancellationToken ct)
+    /// <summary>Pending Doctor entitlements (Fixed Lab priority); Owner decision 2026-11-21: <c>doctorId</c> = the performing Doctor.</summary>
+    private static async Task<IResult> PendingAsync(Guid? doctorId, DbContext db, FinanceViews views, IPatientDirectory patients, CancellationToken ct)
     {
-        var rows = (await views.ChargesAsync(db.Set<PatientCharge>().Where(c => c.ChargeKind == ChargeKinds.Treatment && c.LabModel == LabModels.Fixed), ct))
-            .Where(v => v.Entitled - v.Recognized != 0).ToList();
+        var charges = db.Set<PatientCharge>().Where(c => c.ChargeKind == ChargeKinds.Treatment && c.LabModel == LabModels.Fixed);
+        if (doctorId is { } doctor)
+        {
+            charges = charges.Where(c => c.PerformingDoctorId == doctor);
+        }
+
+        var rows = (await views.ChargesAsync(charges, ct)).Where(v => v.Entitled - v.Recognized != 0).ToList();
         var refs = await patients.FindManyAsync(rows.Select(r => r.Charge.PatientId), ct);
         return Results.Ok(rows.Select(v =>
         {

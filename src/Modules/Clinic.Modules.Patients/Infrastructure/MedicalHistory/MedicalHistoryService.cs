@@ -112,6 +112,26 @@ internal sealed class MedicalHistoryService(DbContext db, IAuditWriter audit, IC
         return new StoredMedicalHistory(ToAnswers(row), row.UpdatedAt, row.RowVersion);
     }
 
+    /// <summary>
+    /// Owner decision 2026-11-21: the intake collected in the registration form itself, saved for the patient just added in the same unit
+    /// of work (the caller owns the transaction, so a refused intake leaves no patient behind). Same row, rules and audit as the first PUT.
+    /// </summary>
+    public async Task AddForNewPatientAsync(Guid patientId, MedicalHistoryAnswers answers, CancellationToken ct)
+    {
+        if (answers.LastDentalVisit is { Length: > LastDentalVisitMaxLength })
+        {
+            throw AppException.Validation("medicalHistory.lastDentalVisit", FieldErrorCodes.TooLong);
+        }
+
+        var now = clock.UtcNow;
+        var row = new PatientMedicalHistory { PatientId = patientId, CreatedAt = now, UpdatedAt = now };
+        Apply(row, answers);
+        db.Set<PatientMedicalHistory>().Add(row);
+        audit.Add(new AuditEvent("patients.medical_history.created", "patients.patient_medical_histories", patientId.ToString(),
+            NewValue: new { changedFields = Fields.Where(f => f.Get(answers) is not null).Select(f => f.Name).ToList(), atRegistration = true }));
+        await db.SaveChangesAsync(ct);
+    }
+
     private static void Apply(PatientMedicalHistory row, MedicalHistoryAnswers a)
     {
         row.HasAllergy = a.HasAllergy;

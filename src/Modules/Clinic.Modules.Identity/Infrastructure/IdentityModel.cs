@@ -24,7 +24,7 @@ internal static class IdentityModel
         model.Entity<Role>(e =>
         {
             e.ToTable("roles", Schema, t => t.HasCheckConstraint(
-                "ck_roles_name", "name IN ('MANAGER', 'DOCTOR', 'SALES_RECEPTION')"));
+                "ck_roles_name", "name IN ('MANAGER', 'DOCTOR', 'SALES_RECEPTION', 'MODERATOR')"));
             e.HasKey(x => x.Id);
             e.Property(x => x.Name).HasMaxLength(40);
             e.HasIndex(x => x.Name).IsUnique();

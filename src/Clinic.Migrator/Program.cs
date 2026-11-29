@@ -10,9 +10,22 @@ using Npgsql;
 // (2) applies the migrations compiled into this build (the same assembly CI applied to an empty and to the previous
 // release's database); (3) verifies required − applied is empty. Re-running is safe (a finished database is a no-op).
 // Output: migration ids and counts only; never the connection string.
-var connection = Environment.GetEnvironmentVariable("CLINIC_MIGRATOR_CONNECTION_FILE") is { Length: > 0 } file
-    ? File.ReadAllText(file).Trim()
-    : Environment.GetEnvironmentVariable("CLINIC_MIGRATOR_CONNECTION");
+string? connection;
+try
+{
+    connection = Environment.GetEnvironmentVariable("CLINIC_MIGRATOR_CONNECTION_FILE") is { Length: > 0 } file
+        ? File.ReadAllText(file).Trim()
+        : Environment.GetEnvironmentVariable("CLINIC_MIGRATOR_CONNECTION");
+}
+catch (Exception e) when (e is UnauthorizedAccessException or IOException)
+{
+    // A secret file this user cannot read (e.g. a bind-mounted 0600 file owned by another UID) is a configuration error, not a
+    // crash: an unhandled exception ends in abort(), which in a container whose PID 1 is `dotnet` surfaces as SIGSEGV (exit 139).
+    // Reports the path and the reason only — never the content.
+    Console.Error.WriteLine($"Cannot read CLINIC_MIGRATOR_CONNECTION_FILE ({e.GetType().Name}): {e.Message}");
+    return 2;
+}
+
 if (string.IsNullOrWhiteSpace(connection))
 {
     Console.Error.WriteLine("CLINIC_MIGRATOR_CONNECTION_FILE (or CLINIC_MIGRATOR_CONNECTION) is required.");

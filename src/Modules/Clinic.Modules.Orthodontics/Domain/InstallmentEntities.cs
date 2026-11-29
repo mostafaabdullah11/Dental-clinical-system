@@ -1,3 +1,4 @@
+using Clinic.SharedKernel.Money;
 using Clinic.SharedKernel.Persistence;
 
 namespace Clinic.Modules.Orthodontics.Domain;
@@ -57,12 +58,12 @@ internal static class RevisionSources
     public const string ManagerRetire = "ManagerRetire";
 }
 
-/// <summary>The five derived installment statuses (FR-ORT-007); never stored.</summary>
+/// <summary>The five derived installment statuses (FR-ORT-007); never stored. One source with the prosthetic plans.</summary>
 internal static class InstallmentStatuses
 {
-    public const string Upcoming = "Upcoming";
-    public const string Due = "Due";
-    public const string PartiallyPaid = "PartiallyPaid";
-    public const string Paid = "Paid";
-    public const string Overdue = "Overdue";
+    public const string Upcoming = EqualInstallments.Upcoming;
+    public const string Due = EqualInstallments.Due;
+    public const string PartiallyPaid = EqualInstallments.PartiallyPaid;
+    public const string Paid = EqualInstallments.Paid;
+    public const string Overdue = EqualInstallments.Overdue;
 }

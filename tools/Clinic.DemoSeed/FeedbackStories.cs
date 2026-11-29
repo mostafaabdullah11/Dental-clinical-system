@@ -3,9 +3,9 @@ using System.Text.Json;
 namespace Clinic.DemoSeed;
 
 /// <summary>
-/// Feedback requests are created by Visit finalization (Pending). Over the following days Sales marks some as Sent, patients
-/// answer some through the secure link (no expiry), and Sales records a few answers a patient gave in person (Sales-entered, linked
-/// to the existing request so it is never counted twice).
+/// Feedback requests are created by Visit finalization (Pending). In the older history Sales sent some links and patients answered
+/// some through them (patient-web entries keep their 1–5 rating). Since the owner decision of 2026-11-03 Sales simply records what a
+/// patient said about a Doctor (patient + Doctor + the patient's words, no rating, no link).
 /// </summary>
 internal static class FeedbackStories
 {
@@ -33,8 +33,6 @@ internal static class FeedbackStories
             await RecordInPersonAsync(w, every: 6, offset: 1);
             await AnswerAsync(w, "Sent", every: 3, offset: 1);
         });
-        // Today — the last links go out.
-        plan.At(w.Time.At(w.Time.Today, 19, 0), "feedback: send links (today)", () => SendAsync(w, "Pending", every: 7, offset: 2));
     }
 
     private static async Task<List<JsonElement>> QueueAsync(World w, string status) =>
@@ -81,8 +79,7 @@ internal static class FeedbackStories
                 var item = queue[k];
                 await w.SalesSession("demo").PostAsync("/api/sales/feedback-entries", new
                 {
-                    patientId = item.GetProperty("patient").Id(), doctorId = item.GetProperty("doctor").Id(), visitId = item.GuidOf("visitId"),
-                    rating = Rating(k), comment = Comments[(k + 2) % Comments.Length],
+                    patientId = item.GetProperty("patient").Id(), doctorId = item.GetProperty("doctor").Id(), comment = Comments[(k + 2) % Comments.Length],
                 });
                 w.Bump("feedback submitted (Sales-entered)");
             }

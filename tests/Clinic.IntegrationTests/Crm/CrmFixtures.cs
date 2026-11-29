@@ -13,11 +13,17 @@ public static class CrmFixtures
     public static readonly string[] FollowUpTypes =
         ["Lead", "DoctorReferral", "ImplantAppointment", "OrthoInstallment", "RemainingBalance", "GeneralTreatmentFollowUp"];
 
-    /// <summary>Creates a Lead. A Manager caller must pass the owning Sales employee.</summary>
+    /// <summary>
+    /// Creates a Lead owned by <paramref name="salesEmployeeId"/>, or by the Sales employee signed in through <paramref name="client"/>.
+    /// The set-up Manager creates it naming that owner, who becomes its Original and Responsible Sales (the same attribution a Sales
+    /// employee gets for a Lead of their own since Owner decision 2026-11-27 — see SalesLeadsTests).
+    /// </summary>
     public static async Task<JsonElement> CreateLeadAsync(ApiClient client, string? status = null, Guid? salesEmployeeId = null,
         string? phone = null, string? notes = null, string? name = null)
     {
-        var response = await client.PostAsync("/api/sales/leads", new
+        var host = ApiFixture.HostOf(client);
+        var owner = salesEmployeeId ?? await host.SalesEmployeeIdOfAsync(client);
+        var response = await host.AsSetupManagerAsync(m => m.PostAsync("/api/sales/leads", new
         {
             name = name ?? "عميل محتمل " + Guid.NewGuid().ToString("N")[..6],
             phone = phone ?? "012" + Random.Shared.Next(10_000_000, 99_999_999),
@@ -26,21 +32,27 @@ public static class CrmFixtures
             notes,
             nextFollowUpDate = "2026-11-01",
             status,
-            salesEmployeeId,
-        });
+            salesEmployeeId = owner,
+        }));
         return await Http.JsonAsync(response, HttpStatusCode.Created);
     }
 
-    public static async Task<JsonElement> CreateFollowUpAsync(ApiClient client, string type = "GeneralTreatmentFollowUp",
-        Guid? patientId = null, Guid? leadId = null, string dueDate = "2026-11-05", string? status = null, string? notes = null,
-        Guid? salesEmployeeId = null)
+    /// <summary>
+    /// A follow-up recorded before the owner decision of 2026-11-03 (manual follow-ups are no longer created through the API, and Sales /
+    /// Reception no longer has them): inserted as history, owned by <paramref name="owner"/> and created by <paramref name="createdBy"/>.
+    /// The Manager keeps reading, updating and assigning such rows; the J3 reminder and the deactivation redistribution still apply.
+    /// </summary>
+    public static async Task<Guid> SeedFollowUpAsync(TestDatabase database, Guid? owner, Guid createdBy, string type = "GeneralTreatmentFollowUp",
+        Guid? patientId = null, Guid? leadId = null, string dueDate = "2026-11-05", string? status = null, string? notes = null)
     {
-        var response = await client.PostAsync("/api/sales/follow-ups", new
-        {
-            followUpType = type, patientId, leadId, dueDate, status, notes, result = (string?)null,
-            nextFollowUpDate = (string?)null, salesEmployeeId,
-        });
-        return await Http.JsonAsync(response, HttpStatusCode.Created);
+        static string Ref(Guid? id) => id is null ? "NULL" : $"'{id}'";
+        static string Text(string? value) => value is null ? "NULL" : $"'{value.Replace("'", "''")}'";
+        var id = Guid.CreateVersion7();
+        await database.ExecuteAsync($"""
+            INSERT INTO crm.follow_ups (id, follow_up_type, patient_id, lead_id, assigned_sales_employee_id, due_date, status, notes, created_at, created_by_user_id)
+            VALUES ('{id}', '{type}', {Ref(patientId)}, {Ref(leadId)}, {Ref(owner)}, '{dueDate}', '{status ?? "New"}', {Text(notes)}, clock_timestamp(), '{createdBy}')
+            """);
+        return id;
     }
 
     public static object LeadUpdate(JsonElement lead, string status, string? notes = null) => new

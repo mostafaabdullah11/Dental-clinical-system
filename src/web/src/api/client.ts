@@ -21,6 +21,11 @@ export function setUnauthenticatedHandler(handler: () => void): void {
   onUnauthenticated = handler;
 }
 
+/** For requests made outside this client (the Doctor's live stream): a 401 ends the session the same way. */
+export function signalUnauthenticated(): void {
+  onUnauthenticated?.();
+}
+
 export async function refreshCsrf(): Promise<void> {
   const response = await fetch('/api/auth/csrf', { credentials: 'same-origin', cache: 'no-store' });
   if (!response.ok) {
@@ -40,7 +45,7 @@ export interface Versioned<T> {
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH';
 
-async function send(method: Method, url: string, body?: unknown, ifMatch?: string | null, idempotencyKey?: string): Promise<Response> {
+async function send(method: Method, url: string, body?: unknown, ifMatch?: string | null, idempotencyKey?: string, keepalive = false): Promise<Response> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (idempotencyKey) {
     headers['Idempotency-Key'] = idempotencyKey;
@@ -63,6 +68,7 @@ async function send(method: Method, url: string, body?: unknown, ifMatch?: strin
     headers,
     credentials: 'same-origin',
     cache: 'no-store',
+    keepalive,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 
@@ -100,6 +106,10 @@ export const api = {
     json<T>(await send('PUT', url, body, ifMatch)),
   patch: async <T>(url: string, body: unknown, ifMatch?: string | null): Promise<T> =>
     json<T>(await send('PATCH', url, body, ifMatch)),
+  /** A small command that must still reach the server while the tab is closing (e.g. «the Doctor left the patient's file»). */
+  postKeepalive: async (url: string): Promise<void> => {
+    await send('POST', url, undefined, null, undefined, true);
+  },
   /** Money commands (API A7): the caller keeps one key per user action so a retry never records twice. */
   postKeyed: async <T>(url: string, body: unknown, idempotencyKey: string): Promise<T> =>
     json<T>(await send('POST', url, body, null, idempotencyKey)),

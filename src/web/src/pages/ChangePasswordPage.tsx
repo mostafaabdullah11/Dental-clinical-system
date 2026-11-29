@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { api } from '../api/client';
 import { ErrorBanner, Field } from '../components/Form';
+import { PageHeader } from '../components/ui';
 
 export function ChangePasswordPage() {
   const [currentPassword, setCurrent] = useState('');
@@ -24,7 +25,7 @@ export function ChangePasswordPage() {
 
   return (
     <section>
-      <h1>تغيير كلمة المرور</h1>
+      <PageHeader title="تغيير كلمة المرور" />
       <form className="card narrow" onSubmit={(e) => void submit(e)}>
         <ErrorBanner error={error} />
         {done && <div className="ok">تم تغيير كلمة المرور.</div>}

@@ -12,7 +12,7 @@ namespace Clinic.IntegrationTests.Platform;
 /// </summary>
 public sealed class OpenApiContractTests(ApiFixture fixture)
 {
-    private static readonly string[] Audiences = ["doctor", "sales", "manager", "public"];
+    private static readonly string[] Audiences = ["doctor", "sales", "manager", "moderator", "public"];
 
     private static string Normalize(string json) =>
         JsonNode.Parse(json)!.ToJsonString(new JsonSerializerOptions { WriteIndented = true }).Replace("\r\n", "\n") + "\n";
@@ -46,6 +46,9 @@ public sealed class OpenApiContractTests(ApiFixture fixture)
             {
                 "doctor" => new[] { "\"phone\"", "\"whatsapp\"", "\"email\"", "\"address\"", "\"crmNotes\"", "originalSalesEmployee" },
                 "sales" => ["\"clinicalNotes\"", "\"medicationName\"", "\"lengthMm\"", "\"doctorPercentage\"", "\"doctorShare\"", "\"clinicShare\"", "\"labAmount\""],
+                // Owner decision 2026-11-03: intake only — no clinical, money, compensation or attribution property at all.
+                "moderator" => ["\"clinicalNotes\"", "\"medicationName\"", "\"doctorPercentage\"", "\"amount\"", "\"balance\"", "\"salary\"",
+                    "\"commissionPercentage\"", "originalSalesEmployee", "\"whatsapp\"", "\"email\"", "\"address\"", "\"crmNotes\"", "\"permissions\""],
                 _ => [],
             };
             Assert.All(forbidden, token => Assert.DoesNotContain(token, current, StringComparison.Ordinal));

@@ -25,17 +25,56 @@ public static class ReportsModule
         services.AddScoped<ReportQueries>();
         services.AddScoped<Dashboards>();
         services.AddScoped<FinancialReports>();
+        services.AddScoped<SalesRecentPatients>();
+        services.AddScoped<DailySheet>();
+        services.AddScoped<LabExpenseSheets>();
         return services;
     }
 
-    public static void MapSalesEndpoints(RouteGroupBuilder sales) =>
+    public static void MapSalesEndpoints(RouteGroupBuilder sales)
+    {
         sales.MapGet("/dashboard", async (Dashboards dashboards, CancellationToken ct) => Results.Ok(await dashboards.SalesAsync(ct)))
             .RequirePermission(PermissionKeys.ReportsDashboardSales).Produces<SalesDashboardDto>();
+
+        // «آخر المرضى» (Owner decision 2026-11-01): contact search + appointments + balance read, all three held by Sales / Reception.
+        sales.MapGet("/patients/recent", async (int? page, int? pageSize, SalesRecentPatients recent, CancellationToken ct) =>
+                Results.Ok(await recent.PageAsync(page, pageSize, ct)))
+            .RequirePermission(PermissionKeys.PatientsSearchContact, PermissionKeys.SchedulingAppointmentsViewAll, PermissionKeys.FinancePatientBalanceRead)
+            .Produces<Clinic.SharedKernel.Paging.PagedResult<SalesRecentPatientDto>>();
+
+        // The Daily Sheet (Owner decision 2026-11-13): the day's confirmed appointments, treatments, collections and totals.
+        sales.MapGet("/daily-sheet", async (DateOnly? date, DailySheet sheet, CancellationToken ct) => Results.Ok(await sheet.ForAsync(date, ct)))
+            .RequirePermission(PermissionKeys.ReportsDailySheetRead).Produces<DailySheetDto>();
+
+        MapLabExpenseSheets(sales);
+    }
+
+    /// <summary>Owner decision 2026-11-21: «مصاريف المعمل» and «مصاريف الزراعة» — the same read-only sheets for Sales / Reception and the Manager.</summary>
+    private static void MapLabExpenseSheets(RouteGroupBuilder group)
+    {
+        // Filters work together on the server: from / to, doctorId (the Doctor who owns the case), q (patient name or code), page / pageSize.
+        group.MapGet("/lab-expenses", async (DateOnly? from, DateOnly? to, Guid? doctorId, string? q, int? page, int? pageSize, LabExpenseSheets sheets,
+                CancellationToken ct) => Results.Ok(await sheets.ProstheticsAsync(new SheetFilter(from, to, doctorId, q, page, pageSize), ct)))
+            .RequirePermission(PermissionKeys.ReportsLabExpensesRead).Produces<LabExpenseSheetDto>();
+        group.MapGet("/implant-expenses", async (DateOnly? from, DateOnly? to, Guid? doctorId, string? q, int? page, int? pageSize, LabExpenseSheets sheets,
+                CancellationToken ct) => Results.Ok(await sheets.ImplantsAsync(new SheetFilter(from, to, doctorId, q, page, pageSize), ct)))
+            .RequirePermission(PermissionKeys.ReportsLabExpensesRead).Produces<ImplantExpenseSheetDto>();
+    }
 
     public static void MapManagerEndpoints(RouteGroupBuilder manager)
     {
         manager.MapGet("/dashboard", async (DateOnly? date, Dashboards dashboards, CancellationToken ct) => Results.Ok(await dashboards.ManagerAsync(date, ct)))
             .RequirePermission(PermissionKeys.ReportsDashboardManager).Produces<ManagerDashboardDto>();
+
+        manager.MapGet("/daily-sheet", async (DateOnly? date, DailySheet sheet, CancellationToken ct) => Results.Ok(await sheet.ForAsync(date, ct)))
+            .RequirePermission(PermissionKeys.ReportsDailySheetRead).Produces<DailySheetDto>();
+
+        MapLabExpenseSheets(manager);
+
+        // The commission-eligibility audit (Owner decision 2026-11-13): who has come to the clinic and who has not.
+        manager.MapGet("/reports/commission-eligibility", async (Guid? salesEmployeeId, ReportQueries queries, CancellationToken ct) =>
+                Results.Ok(await queries.CommissionEligibilityAsync(ct, salesEmployeeId)))
+            .RequirePermission(PermissionKeys.ReportsFinancial).Produces<CommissionEligibilityDto>();
 
         manager.MapGet("/finance/summary", async (DateOnly? from, DateOnly? to, FinancialReports reports, CancellationToken ct) =>
                 Results.Ok(await reports.SummaryAsync(await reports.RangeAsync(from, to, ct), ct)))
@@ -197,9 +236,10 @@ internal sealed class FinancialReports(ReportQueries queries, IOrthoReceivables 
                 r.PendingEntitlement, r.LabAmount, r.ClinicShare]));
 
     public static (IReadOnlyList<string>, IEnumerable<IReadOnlyList<object?>>) SalesPerformanceCsv(SalesPerformanceDto r) =>
-        (["الموظف", "نشط", "المحصل من العملاء المحتملين", "العمولة المستحقة", "غير مستحقة — غير نشط"],
-            r.Employees.Select(e => (IReadOnlyList<object?>)[e.Name, e.IsActive, e.LeadSourcedCollected, e.CommissionAccrued, e.NotAccruedInactive])
-                .Append(["المرضى المباشرون (Walk-In)", null, r.WalkInCollected, r.WalkInCommission, 0m]));
+        (["الموظف", "نشط", "المحصل من العملاء المحتملين", "العمولة المستحقة", "غير مستحقة — غير نشط", "بانتظار حضور المريض"],
+            r.Employees.Select(e => (IReadOnlyList<object?>)[e.Name, e.IsActive, e.LeadSourcedCollected, e.CommissionAccrued, e.NotAccruedInactive,
+                    e.AwaitingArrival])
+                .Append(["المرضى المباشرون (Walk-In)", null, r.WalkInCollected, r.WalkInCommission, 0m, 0m]));
 
     public static (IReadOnlyList<string>, IEnumerable<IReadOnlyList<object?>>) OrthoReceivablesCsv(List<OrthoReceivableRow> rows) =>
         (["كود المريض", "الإجمالي الفعلي", "المحصل", "المتبقي", "المتأخر", "عدد الأقساط المتأخرة", "القسط القادم", "قيمة القسط القادم"],

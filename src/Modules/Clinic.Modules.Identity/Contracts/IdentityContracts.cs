@@ -55,7 +55,7 @@ public sealed record StaffLink(StaffLinkKind Kind, Guid StaffId, string FullName
 
 /// <summary>
 /// Port implemented by the Staff module (a higher level) so Identity can check that a user's staff row
-/// fits its role (DOCTOR ⇒ doctor row only; SALES_RECEPTION ⇒ sales row only; MANAGER ⇒ neither).
+/// fits its role (DOCTOR ⇒ doctor row only; SALES_RECEPTION ⇒ sales row only; MANAGER and MODERATOR ⇒ neither).
 /// </summary>
 public interface IStaffLinkInspector
 {
@@ -69,6 +69,7 @@ public static class RoleStaffFit
         SharedKernel.Security.Roles.Manager => link is null,
         SharedKernel.Security.Roles.Doctor => link?.Kind == StaffLinkKind.Doctor,
         SharedKernel.Security.Roles.SalesReception => link?.Kind == StaffLinkKind.SalesEmployee,
+        SharedKernel.Security.Roles.Moderator => link is null,
         _ => false,
     };
 }

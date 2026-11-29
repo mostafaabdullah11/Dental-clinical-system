@@ -31,10 +31,19 @@ internal sealed class PayrollLedgerSource(DbContext db) : IPayrollLedgerSource
         return new DoctorPeriodTotals(earnings + lab + clinic, lab, clinic);
     }
 
-    public async Task<IReadOnlyList<AllocationForCommission>> AllocationsAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<AllocationForCommission>> AllocationsAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken) =>
+        await ForCommissionAsync(await db.Set<PaymentAllocation>().AsNoTracking().Where(a => a.AllocatedAt >= from && a.AllocatedAt < to)
+            .OrderBy(a => a.AllocationSeq).ToListAsync(cancellationToken), cancellationToken);
+
+    public async Task<IReadOnlyList<AllocationForCommission>> AllocationsBeforeAsync(IReadOnlyCollection<Guid> patientIds, DateTimeOffset before,
+        CancellationToken cancellationToken) =>
+        patientIds.Count == 0
+            ? []
+            : await ForCommissionAsync(await db.Set<PaymentAllocation>().AsNoTracking().Where(a => patientIds.Contains(a.PatientId) && a.AllocatedAt < before)
+                .OrderBy(a => a.AllocationSeq).ToListAsync(cancellationToken), cancellationToken);
+
+    private async Task<IReadOnlyList<AllocationForCommission>> ForCommissionAsync(List<PaymentAllocation> rows, CancellationToken cancellationToken)
     {
-        var rows = await db.Set<PaymentAllocation>().AsNoTracking().Where(a => a.AllocatedAt >= from && a.AllocatedAt < to).OrderBy(a => a.AllocationSeq)
-            .ToListAsync(cancellationToken);
         var reversedIds = rows.Where(r => r.ReversesAllocationId != null).Select(r => r.ReversesAllocationId!.Value).Distinct().ToList();
         var reversed = await db.Set<PaymentAllocation>().AsNoTracking().Where(a => reversedIds.Contains(a.Id))
             .ToDictionaryAsync(a => a.Id, a => a.AllocatedAt, cancellationToken);

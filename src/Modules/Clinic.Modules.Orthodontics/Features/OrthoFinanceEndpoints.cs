@@ -25,7 +25,7 @@ public sealed record OrthoAllocationView(Guid AllocationId, DateTimeOffset Alloc
 /// own-work view only). Retired installments appear in <see cref="History"/> only (not payable).
 /// </summary>
 public sealed record OrthoCaseView(
-    Guid TreatmentCaseId, string Area, string? ApplianceType, OrthoTermsView Terms, bool ChargeEstablished, Guid? ChargeId, decimal GrossTotal, decimal Discount,
+    Guid TreatmentCaseId, string Area, IReadOnlyList<string> Areas, string? ApplianceType, OrthoTermsView Terms, bool ChargeEstablished, Guid? ChargeId, decimal GrossTotal, decimal Discount,
     decimal EffectiveOrthoTotal, decimal Collected, decimal Outstanding, decimal DepositPaid, decimal UnappliedCollections, decimal ScheduleDifference,
     int MonthPlanDifference, bool RequiresScheduleAdjustment, IReadOnlyList<InstallmentView> Installments, IReadOnlyList<InstallmentView> History,
     IReadOnlyList<OrthoAllocationView> Allocations, string Version);
@@ -73,7 +73,7 @@ internal sealed class OrthoViews(OrthoStateLoader loader, IClinicSettings settin
             }).ToList()
             : [];
         var t = state.Terms;
-        return new OrthoCaseView(state.Case.TreatmentCaseId, state.Case.Area, state.Case.ApplianceType,
+        return new OrthoCaseView(state.Case.TreatmentCaseId, state.Case.Area, state.Case.Areas, state.Case.ApplianceType,
             new OrthoTermsView(t.RevisionNumber, t.GrossTotalPrice, t.DepositAmount, t.NumberOfMonths, t.EnteredAt), state.Case.ChargeId is not null,
             state.Case.ChargeId, t.GrossTotalPrice, state.Discount, state.EffectiveTotal, state.Charge?.Collected ?? 0m, state.Charge?.Outstanding ?? 0m,
             state.DepositPaid, state.Unapplied, state.ScheduleDifference, state.MonthPlanDifference, state.ScheduleDifference != 0 || state.MonthPlanDifference != 0,

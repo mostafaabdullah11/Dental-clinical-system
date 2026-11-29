@@ -121,6 +121,10 @@ internal static class Journeys
         new(31, 15, "16:30", "gp6", "PediatricSpaceMaintainer", "700.00", "two") { Teeth = "74", Confirmed = true },
         new(32, 9, "15:00", "demo", "PediatricPulpectomy", "800.00", "none") { Teeth = "84" },
         new(28, 4, "16:30", "gp3", "PediatricZirconCrown", "900.00", "full") { Teeth = "75", Confirmed = true },
+        new(31, 11, "17:00", "gp6", "PediatricOther", "200.00", "full") { Det = "name=تطبيق فلورايد" },
+
+        // — «Other» treatment (Doctor-defined description) —
+        new(6, 17, "12:30", "demo", "Other", "350.00", "full") { Teeth = "36", Det = "name=جبيرة ليلية لصرير الأسنان;details=أخذ المقاس وتسليم الجبيرة" },
     ];
 
     private static readonly Dictionary<string, string> NotesByProcedure = new()
@@ -242,11 +246,14 @@ internal static class Journeys
                 v.Step(start.AddMinutes(offset++), "Obturation");
             }
 
-            v.Prescribe(start.AddMinutes(offset++), "بعد الأكل", ("Ibuprofen 400mg", "قرص", "عند الألم", "3 أيام"));
+            v.Prescribe(start.AddMinutes(offset++), "بعد الأكل", ("brufen-tab", "Brufen 400 mg", "قرص واحد", "3 مرات يومياً", "3 أيام", "بعد الأكل، عند اللزوم"));
         }
         else if (row.Proc == "Extraction")
         {
-            v.Prescribe(start.AddMinutes(offset++), "بعد الأكل مع الراحة التامة", ("Amoxicillin 500mg", "كبسولة", "3 مرات يومياً", "5 أيام"), ("Ibuprofen 400mg", "قرص", "عند الألم", "3 أيام"));
+            v.Prescribe(start.AddMinutes(offset++), "بعد الأكل مع الراحة التامة",
+                ("amoxil-cap", "Amoxil 500 mg", "كبسولة واحدة", "كل 8 ساعات", "5 أيام", "بعد الأكل، إكمال الجرعة كاملة حتى لو تحسّنت الأعراض"),
+                ("brufen-tab", "Brufen 400 mg", "قرص واحد", "3 مرات يومياً", "3 أيام", "بعد الأكل، عند اللزوم"),
+                ("hexitol-mw", "Hexitol 0.125%", "15 مل", "مرتين يومياً", "7 أيام", "مضمضة لمدة 30 ثانية دون بلع، يبدأ بعد 24 ساعة من الخلع"));
         }
 
         if (row.Referral is not null)

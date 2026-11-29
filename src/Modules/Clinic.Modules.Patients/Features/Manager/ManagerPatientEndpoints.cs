@@ -50,8 +50,14 @@ internal static class ManagerPatientEndpoints
     public static void Map(RouteGroupBuilder manager)
     {
         manager.MapPost("/patients", RegisterAsync).Produces<ManagerPatientDto>(StatusCodes.Status201Created)
-            .RequirePermission(PermissionKeys.PatientsIdentityWrite, PermissionKeys.PatientsContactWrite)
+            .RequirePermission(PermissionKeys.PatientsRegister, PermissionKeys.PatientsIdentityWrite, PermissionKeys.PatientsContactWrite)
             .Validate<RegisterPatientRequest>();
+
+        // Owner decision 2026-11-21: registration + the structured intake in one save (the Manager holds the intake key; FR-MED-002).
+        manager.MapPost("/patients/with-medical-history", RegisterWithIntakeAsync).Produces<ManagerPatientDto>(StatusCodes.Status201Created)
+            .RequirePermission(PermissionKeys.PatientsRegister, PermissionKeys.PatientsIdentityWrite, PermissionKeys.PatientsContactWrite,
+                PermissionKeys.PatientsMedicalHistoryEditIntake)
+            .Validate<RegisterPatientWithIntakeRequest>();
 
         manager.MapPost("/patients/search", SearchAsync).Produces<PagedResult<PatientContactListItem>>()
             .RequirePermission(PermissionKeys.PatientsSearchContact)
@@ -71,12 +77,18 @@ internal static class ManagerPatientEndpoints
             .Validate<ReassignPatientRequest>();
     }
 
-    private static async Task<IResult> RegisterAsync(RegisterPatientRequest body, PatientRegistration registration,
-        PatientContactViews views, DbContext db, CancellationToken ct)
+    private static async Task<IResult> RegisterAsync(RegisterPatientRequest body, HttpRequest request, PatientRegistrationFlow flow,
+        PatientContactViews views, DbContext db, CancellationToken ct) =>
+        await RespondAsync(await flow.RegisterAsync(body, null, null, request, ct), views, db, ct);
+
+    private static async Task<IResult> RegisterWithIntakeAsync(RegisterPatientWithIntakeRequest body, HttpRequest request, PatientRegistrationFlow flow,
+        PatientContactViews views, DbContext db, CancellationToken ct) =>
+        await RespondAsync(await flow.RegisterAsync(body.Patient!, body.MedicalHistory!, null, request, ct), views, db, ct);
+
+    private static async Task<IResult> RespondAsync(PatientRegistrationFlow.Outcome outcome, PatientContactViews views, DbContext db, CancellationToken ct)
     {
-        var created = await registration.AddWalkInPatientAsync(
-            new PatientIdentityInput(body.FullName, body.DateOfBirth, body.AgeYearsRecorded), PatientContactViews.ContactInput(body), ct);
-        return Results.Created($"/api/manager/patients/{created.PatientId}", await ToDtoAsync(created.PatientId, views, db, ct));
+        var dto = await ToDtoAsync(outcome.PatientId, views, db, ct);
+        return outcome.Replayed ? Results.Ok(dto) : Results.Created($"/api/manager/patients/{outcome.PatientId}", dto);
     }
 
     private static async Task<IResult> SearchAsync(PatientSearchRequest body, IPatientContactReader contacts,

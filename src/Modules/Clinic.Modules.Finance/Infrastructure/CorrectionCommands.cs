@@ -182,7 +182,8 @@ internal sealed class CorrectionCommands(
     }
 
     /// <summary>FR-LAB-010: Manager revision n &gt; 1 with reason → FixedLabRevision event → Reconcile delta rows (current month only).</summary>
-    public async Task<(int Revision, decimal Amount)> ReviseFixedLabAsync(Guid caseId, decimal amount, string reason, CancellationToken ct)
+    public async Task<(int Revision, decimal Amount)> ReviseFixedLabAsync(Guid caseId, decimal amount, string reason, CancellationToken ct,
+        ImplantCostParts? parts = null)
     {
         var expense = await db.Set<FixedLabExpense>().AsNoTracking().SingleOrDefaultAsync(f => f.TreatmentCaseId == caseId, ct)
                       ?? throw AppException.Coded(409, FinanceErrors.FixedLabInitialRequired);
@@ -195,6 +196,7 @@ internal sealed class CorrectionCommands(
         {
             Id = Guid.CreateVersion7(), FixedLabExpenseId = expense.Id, TreatmentCaseId = caseId, RevisionNumber = latest.RevisionNumber + 1, Amount = amount,
             EnteredByUserId = actor.UserId!.Value, EnteredByRole = Roles.Manager, EnteredAt = now, Reason = reason,
+            CrownPartAmount = parts?.Crown, AbutmentPartAmount = parts?.Abutment, ScrewPartAmount = parts?.Screw,
         };
         db.Set<FixedLabRevision>().Add(revision);
         var ev = new DistributionEvent
@@ -204,7 +206,16 @@ internal sealed class CorrectionCommands(
         };
         db.Set<DistributionEvent>().Add(ev);
         audit.Add(new AuditEvent("finance.fixed_lab.revised", "finance.fixed_lab_revisions", caseId.ToString(),
-            PreviousValue: new { amount = latest.Amount, revision = latest.RevisionNumber }, NewValue: new { amount, revision = revision.RevisionNumber }, Reason: reason));
+            PreviousValue: new
+            {
+                amount = latest.Amount, revision = latest.RevisionNumber, crownAmount = latest.CrownPartAmount, abutmentAmount = latest.AbutmentPartAmount,
+                screwAmount = latest.ScrewPartAmount, legacyImplantFixtureAmount = latest.LegacyImplantFixtureAmount,
+                legacyAccessoriesAmount = latest.LegacyAccessoriesAmount, legacyTarbooshAmount = latest.LegacyTarbooshAmount,
+            },
+            NewValue: new
+            {
+                amount, revision = revision.RevisionNumber, crownAmount = parts?.Crown, abutmentAmount = parts?.Abutment, screwAmount = parts?.Screw,
+            }, Reason: reason));
         await db.SaveChangesAsync(ct);
         await engine.ReconcileFixedCaseAsync(ev, caseId, ct);
         await db.SaveChangesAsync(ct);
@@ -399,4 +410,7 @@ internal sealed class OrthoChargeAdjustments(DbContext db, ICurrentActor actor, 
 internal sealed class NoOrthoCharges : IOrthoChargeRegistry
 {
     public Task<bool> IsOrthoChargeAsync(Guid chargeId, CancellationToken cancellationToken) => Task.FromResult(false);
+
+    public Task<IReadOnlySet<Guid>> OrthoChargeIdsAsync(IReadOnlyCollection<Guid> chargeIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid>());
 }

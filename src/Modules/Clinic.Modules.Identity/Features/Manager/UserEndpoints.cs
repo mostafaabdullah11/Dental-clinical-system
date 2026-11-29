@@ -52,6 +52,11 @@ internal static class UserEndpoints
 
         users.MapPost("/{id:guid}/force-sign-out", ForceSignOutAsync)
             .RequirePermission(PermissionKeys.IdentityUsersManage);
+
+        // A Moderator has no staff record, so its account is (de)activated here; Doctor / Sales accounts keep the staff routes
+        // (which also redistribute ownership), and Manager accounts are unchanged.
+        users.MapPost("/{id:guid}/deactivate", DeactivateModeratorAsync).RequirePermission(PermissionKeys.IdentityUsersManage);
+        users.MapPost("/{id:guid}/reactivate", ReactivateModeratorAsync).RequirePermission(PermissionKeys.IdentityUsersManage);
     }
 
     private static async Task<IResult> ListAsync(DbContext db, IStaffLinkInspector staff, CancellationToken ct)
@@ -112,6 +117,12 @@ internal static class UserEndpoints
             throw AppException.Rule("role", FieldErrorCodes.RoleMismatch);
         }
 
+        // MANAGER ⇄ MODERATOR fits the staff rule (neither has a staff record); the last active Manager is never demoted (as for deactivation).
+        if (current == Roles.Manager && user.IsActive && await ActiveManagersAsync(db, ct) <= 1)
+        {
+            throw AppException.Rule("role", FieldErrorCodes.NotAllowed);
+        }
+
         var newRoleId = await db.Set<Role>().Where(r => r.Name == body.Role).Select(r => r.Id).SingleAsync(ct);
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         // role_id is part of the key, so it is changed with one parameterized statement.
@@ -124,6 +135,41 @@ internal static class UserEndpoints
         await transaction.CommitAsync(ct);
         return Results.Ok(new ManagerUserRoleDto(id, body.Role));
     }
+
+    private static async Task<IResult> DeactivateModeratorAsync(Guid id, DbContext db, IUserAccounts accounts, CancellationToken ct)
+    {
+        await RequireModeratorAsync(db, id, ct);
+        await accounts.DeactivateAsync(id, ct);
+        await db.SaveChangesAsync(ct);
+        return Results.NoContent();
+    }
+
+    /// <summary>As for staff accounts, the lockout stays until the Manager sets a new password.</summary>
+    private static async Task<IResult> ReactivateModeratorAsync(Guid id, DbContext db, IUserAccounts accounts, CancellationToken ct)
+    {
+        await RequireModeratorAsync(db, id, ct);
+        await accounts.ReactivateAsync(id, ct);
+        await db.SaveChangesAsync(ct);
+        return Results.NoContent();
+    }
+
+    private static async Task RequireModeratorAsync(DbContext db, Guid id, CancellationToken ct)
+    {
+        var role = await (
+            from ur in db.Set<UserRole>() join r in db.Set<Role>() on ur.RoleId equals r.Id
+            where ur.UserId == id select r.Name).SingleOrDefaultAsync(ct) ?? throw AppException.NotFound();
+        if (role != Roles.Moderator)
+        {
+            throw AppException.Rule("role", FieldErrorCodes.RoleMismatch);
+        }
+    }
+
+    private static Task<int> ActiveManagersAsync(DbContext db, CancellationToken ct) =>
+        (from u in db.Set<User>()
+         join ur in db.Set<UserRole>() on u.Id equals ur.UserId
+         join r in db.Set<Role>() on ur.RoleId equals r.Id
+         where r.Name == Roles.Manager && u.IsActive
+         select u.Id).CountAsync(ct);
 
     private static async Task<IResult> ForceSignOutAsync(Guid id, DbContext db, IAuditWriter audit, CancellationToken ct)
     {

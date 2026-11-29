@@ -7,8 +7,8 @@ namespace Clinic.IntegrationTests.Crm;
 /// <summary>AC-CRM-001, AC-CRM-002, AC-CRM-003, AC-CRM-004, AC-CRM-012 (Lead side), AC-PAT-002.</summary>
 public sealed class LeadTests(ApiFixture fixture)
 {
-    [Fact] // AC-CRM-001 (a)(b)(c): creation by Sales sets Original = Responsible = caller; exactly 8 statuses
-    public async Task Sales_creates_a_lead_and_every_one_of_the_eight_statuses_is_accepted()
+    [Fact] // AC-CRM-001 (a)(b)(c): creation names the owner (Original = Responsible); exactly 8 statuses; Sales works the Lead
+    public async Task A_lead_is_owned_by_its_named_sales_and_every_one_of_the_eight_statuses_is_accepted()
     {
         using var manager = await fixture.ManagerAsync();
         var s1 = await fixture.CreateSalesAsync(manager);
@@ -36,7 +36,7 @@ public sealed class LeadTests(ApiFixture fixture)
         // A ninth status is rejected by validation and by the catalogue FK.
         var bad = await Http.ProblemAsync(await sales.PutAsync($"/api/sales/leads/{lead.Id()}", CrmFixtures.LeadUpdate(current, "Qualified"), current.Version()), HttpStatusCode.BadRequest);
         Assert.Contains("invalid", bad.FieldCodes("status"));
-        await Http.ProblemAsync(await sales.PostAsync("/api/sales/leads", new { name = "x", status = "Won" }), HttpStatusCode.BadRequest);
+        await Http.ProblemAsync(await manager.PostAsync("/api/sales/leads", new { name = "x", status = "Won", salesEmployeeId = s1.StaffId }), HttpStatusCode.BadRequest);
         Assert.Equal("23503", await fixture.Database.TryExecuteAsync($"UPDATE crm.leads SET status = 'Lost' WHERE id = '{lead.Id()}'"));
         Assert.Equal(CrmFixtures.LeadStatuses.Order(), (await fixture.Database.ColumnAsync("SELECT code FROM crm.lead_statuses")).Order());
         Assert.Equal(["Converted", "NotInterested"], await fixture.Database.ColumnAsync("SELECT code FROM crm.lead_statuses WHERE NOT is_open ORDER BY code"));
@@ -97,9 +97,13 @@ public sealed class LeadTests(ApiFixture fixture)
         await Http.ProblemAsync(await sales1.PutAsync($"/api/sales/leads/{other.Id()}", CrmFixtures.LeadUpdate(other, "Contacted"), other.Version()), HttpStatusCode.NotFound);
         await Http.ProblemAsync(await sales1.PostAsync($"/api/sales/leads/{other.Id()}/convert", CrmFixtures.Conversion(), other.Version()), HttpStatusCode.NotFound);
 
-        // A Sales caller may not name an owner.
-        var named = await Http.ProblemAsync(await sales1.PostAsync("/api/sales/leads", new { name = "x", salesEmployeeId = s2.StaffId }), HttpStatusCode.BadRequest);
-        Assert.Contains("not_allowed", named.FieldCodes("salesEmployeeId"));
+        // Owner decision 2026-11-27: Sales / Reception creates Leads of its OWN only — naming another owner is refused, and the phone is
+        // required (a name alone is not a Sales Lead); the Moderator intake stays the Moderator's.
+        Assert.Contains("not_allowed", (await Http.ProblemAsync(await sales1.PostAsync("/api/sales/leads",
+            new { name = "x", phone = "01000000001", salesEmployeeId = s2.StaffId }), HttpStatusCode.BadRequest)).FieldCodes("salesEmployeeId"));
+        Assert.Contains("required", (await Http.ProblemAsync(await sales1.PostAsync("/api/sales/leads", new { name = "x" }), HttpStatusCode.BadRequest))
+            .FieldCodes("phone"));
+        await Http.ProblemAsync(await sales1.PostAsync("/api/moderator/leads", new { name = "x", phone = "01000000000", salesEmployeeId = s1.StaffId }), HttpStatusCode.Forbidden);
     }
 
     [Fact] // AC-CRM-003: All Leads (Manager) with the unassigned filter; Sales → 403; Manager-created lead owner

@@ -37,6 +37,34 @@ internal sealed class AvailabilityRange : IAuditable
 }
 
 /// <summary>
+/// scheduling.doctor_working_schedules (L, A+): the Doctor's standing working week, defined and changed by the Manager only
+/// (Owner decision 2026-10-31). A date without a published week uses it; a published week still overrides its seven days.
+/// </summary>
+internal sealed class DoctorWorkingSchedule : IAuditable, IRowVersioned
+{
+    public Guid DoctorId { get; init; }
+    public DateTimeOffset CreatedAt { get; init; }
+    public DateTimeOffset UpdatedAt { get; set; }
+    public Guid? UpdatedByUserId { get; set; }
+    public uint RowVersion { get; private set; }
+}
+
+/// <summary>
+/// scheduling.doctor_working_hours (L): one range of one weekday of the standing week (0 = Sunday … 6 = Saturday, as
+/// <see cref="DayOfWeek"/>). Withdrawn, never deleted; live ranges of one weekday never overlap (exclusion constraint).
+/// </summary>
+internal sealed class DoctorWorkingHours : IAuditable
+{
+    public Guid Id { get; init; }
+    public Guid DoctorId { get; init; }
+    public short Weekday { get; init; }
+    public TimeOnly StartTime { get; init; }
+    public TimeOnly EndTime { get; init; }
+    public DateTimeOffset CreatedAt { get; init; }
+    public DateTimeOffset? WithdrawnAt { get; set; }
+}
+
+/// <summary>
 /// scheduling.appointments (L, A+). Start, duration, Doctor, patient and reason are frozen after creation: a change
 /// is always a reschedule (a new row pointing back). Only the status fields and <c>visit_ended_at</c> move.
 /// </summary>

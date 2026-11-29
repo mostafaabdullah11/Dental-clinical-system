@@ -19,6 +19,37 @@ public static class LeadStatuses
 }
 
 /// <summary>
+/// The outcome of one contact with a Lead (Owner decision 2026-11-13): مهتم, مهتم وحجز, لم يرد, تم إرسال واتساب, غير مهتم. It is what
+/// happened in a call or message — kept apart from the Lead's lifecycle status, which it only moves along the existing eight values
+/// (<see cref="StatusAfter"/>). «مهتم وحجز» is recorded only against a real active appointment of the converted patient.
+/// </summary>
+public static class LeadContactOutcomes
+{
+    public const string Interested = "Interested";
+    public const string InterestedBooked = "InterestedBooked";
+    public const string NoAnswer = "NoAnswer";
+    public const string WhatsAppSent = "WhatsAppSent";
+    public const string NotInterested = "NotInterested";
+
+    public static readonly IReadOnlyList<string> All = [Interested, InterestedBooked, NoAnswer, WhatsAppSent, NotInterested];
+
+    /// <summary>
+    /// The lifecycle status a contact leaves the Lead in. A converted Lead stays Converted whatever is recorded afterwards; «مهتم وحجز»
+    /// is only ever recorded on a converted Lead, so it never needs a status of its own.
+    /// </summary>
+    public static string StatusAfter(string outcome, string current) => current == LeadStatuses.Converted
+        ? current
+        : outcome switch
+        {
+            Interested => LeadStatuses.Interested,
+            NoAnswer => LeadStatuses.NoAnswer,
+            WhatsAppSent => LeadStatuses.Contacted,
+            NotInterested => LeadStatuses.NotInterested,
+            _ => current,
+        };
+}
+
+/// <summary>
 /// The 4 frozen Follow-Up statuses (Q-CRM-1): open = New, Contacted, NoResponse; closed = FollowedUp.
 /// Arabic: جديد, تم التواصل, لم يرد, تمت المتابعة.
 /// </summary>

@@ -6,7 +6,10 @@ import { paymentMethodLabels, type ManagerDashboard } from '../../api/task4';
 import { useAuth } from '../../auth/AuthContext';
 import { EmptyState, Icon, LoadError, Loading, PageHeader, Section, StatCard, type IconName } from '../../components/ui';
 import { BarList, ColumnChart } from '../../components/ui/charts';
+import { DatePicker } from '../../components/ui/DatePicker';
+import { useLiveReload } from '../../live/LiveReload';
 import { ratioValue } from '../../lib/charts';
+import { formatMoney } from '../../lib/decimal';
 import { clinicToday, formatDate, lastDays } from '../../lib/time';
 
 interface DoctorRow {
@@ -42,7 +45,9 @@ function sum(items: { count: number }[]): number {
 
 /**
  * FR-REPORT-001: the Manager's live dashboard for one clinic-local date (default today). Everything here is read from the
- * existing dashboard and report endpoints; there is no Daily Closing and no sealed daily state.
+ * existing dashboard and report endpoints; there is no Daily Closing and no sealed daily state. Owner decision 2026-11-21 (Manager
+ * review): it re-reads itself like the other operational pages (every 30 s while visible and on every notification), so a booking, an
+ * arrival, a finalized Visit, a payment or an expense recorded elsewhere shows without a refresh; the date uses the shared Arabic picker.
  */
 export function ManagerHome() {
   const { me } = useAuth();
@@ -52,10 +57,11 @@ export function ManagerHome() {
   const days = useMemo(() => lastDays(date, 7), [date]);
   const [series, setSeries] = useState<ManagerDashboard[] | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const [round, setRound] = useState(0);
+  useLiveReload(() => setRound((r) => r + 1));
 
   useEffect(() => {
     let cancelled = false;
-    setSeries(null);
     setError(null);
     Promise.all(days.map((d) => api.get<ManagerDashboard>(`/api/manager/dashboard?date=${d}`))).then(
       (rows) => !cancelled && setSeries(rows),
@@ -64,7 +70,10 @@ export function ManagerHome() {
     return () => {
       cancelled = true;
     };
-  }, [days]);
+  }, [days, round]);
+
+  // A new date starts from the loading state; a live re-read keeps the figures on screen until the new ones arrive.
+  useEffect(() => setSeries(null), [days]);
 
   const d = series?.[series.length - 1];
   const monthStart = today.slice(0, 8) + '01';
@@ -76,9 +85,9 @@ export function ManagerHome() {
         lead={`لوحة المدير — ${formatDate(date)}`}
         actions={
           <>
-            <label className="field checkbox">
+            <label className="field inline-field">
               <span>التاريخ</span>
-              <input type="date" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} />
+              <DatePicker value={date} max={today} onChange={(v) => v && setDate(v)} clearable={false} ariaLabel="تاريخ اللوحة" />
             </label>
             {date !== today && (
               <button type="button" className="secondary" onClick={() => setDate(today)}>
@@ -131,7 +140,7 @@ export function ManagerHome() {
               tone={d.overdueOrthoInstallments > 0 ? 'danger' : undefined}
               to="/reports"
             />
-            <StatCard label="طلبات تقييم بانتظار الإرسال" value={d.feedbackRequestsToSend} icon="star" to="/feedback" />
+            <StatCard label="مرضى بدون تقييم مسجل" value={d.patientsWithoutFeedback} icon="star" to="/feedback" />
           </div>
 
           <div className="grid cols-2">
@@ -154,7 +163,7 @@ export function ManagerHome() {
                   items={d.cashByMethodToday.map((c) => ({
                     label: paymentMethodLabels[c.key] ?? c.label,
                     value: ratioValue(c.amount),
-                    text: `${c.amount} ج.م`,
+                    text: `${formatMoney(c.amount)} ج.م`,
                   }))}
                 />
               )}
@@ -187,9 +196,13 @@ export function ManagerHome() {
 
 function QuickLinks() {
   const links: { to: string; label: string; icon: IconName }[] = [
-    { to: '/patients', label: 'المرضى', icon: 'users' },
+    { to: '/daily-sheet', label: 'شيت اليوم', icon: 'sheet' },
     { to: '/appointments', label: 'المواعيد', icon: 'calendar' },
+    { to: '/patients', label: 'المرضى', icon: 'users' },
     { to: '/finance', label: 'المالية', icon: 'wallet' },
+    { to: '/expenses', label: 'المصروفات', icon: 'receipt' },
+    { to: '/lab-expenses', label: 'مصاريف المعمل', icon: 'flask' },
+    { to: '/implant-expenses', label: 'مصاريف الزراعة', icon: 'implant' },
     { to: '/reports', label: 'التقارير', icon: 'chart' },
     { to: '/payroll', label: 'الرواتب', icon: 'money' },
     { to: '/attendance', label: 'الحضور', icon: 'clock' },
@@ -261,8 +274,8 @@ function PerformanceTables({ from, to }: { from: string; to: string }) {
                     {r.doctorName} {!r.isActive && <span className="badge off">غير نشط</span>}
                   </td>
                   <td className="num">{r.charges}</td>
-                  <td className="num">{r.billed}</td>
-                  <td className="num">{r.collected}</td>
+                  <td className="num">{formatMoney(r.billed)}</td>
+                  <td className="num">{formatMoney(r.collected)}</td>
                 </tr>
               ))}
             </tbody>
@@ -287,13 +300,13 @@ function PerformanceTables({ from, to }: { from: string; to: string }) {
                   <td>
                     {r.name} {!r.isActive && <span className="badge off">غير نشط</span>}
                   </td>
-                  <td className="num">{r.leadSourcedCollected}</td>
-                  <td className="num">{r.commissionAccrued}</td>
+                  <td className="num">{formatMoney(r.leadSourcedCollected)}</td>
+                  <td className="num">{formatMoney(r.commissionAccrued)}</td>
                 </tr>
               ))}
               <tr>
                 <td>مباشر (Walk-In) — بدون عمولة</td>
-                <td className="num">{sales.walkInCollected}</td>
+                <td className="num">{formatMoney(sales.walkInCollected)}</td>
                 <td className="num">0.00</td>
               </tr>
             </tbody>

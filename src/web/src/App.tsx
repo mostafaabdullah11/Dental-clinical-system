@@ -4,7 +4,7 @@ import { AppShell } from './layout/AppShell';
 import { AppointmentsPage } from './pages/AppointmentsPage';
 import { AvailabilityPage } from './pages/AvailabilityPage';
 import { DoctorQueuePage, DoctorSchedulePage } from './pages/DoctorSchedulePage';
-import { FeedbackQueuePage, FeedbackResultsPage } from './pages/FeedbackPages';
+import { FeedbackPage, FeedbackResultsPage } from './pages/FeedbackPages';
 import { NotificationsPage } from './pages/NotificationsPage';
 import { PrescriptionPrintPage } from './pages/PrescriptionPrintPage';
 import { PublicFeedbackPage } from './pages/PublicFeedbackPage';
@@ -16,6 +16,7 @@ import { DoctorsPage } from './pages/DoctorsPage';
 import { FollowUpPage } from './pages/FollowUpPage';
 import { FollowUpsPage } from './pages/FollowUpsPage';
 import { HomePage } from './pages/HomePage';
+import { IntakeLeadPage, IntakePatientPage, ModeratorHome } from './pages/ModeratorPages';
 import { LeadPage } from './pages/LeadPage';
 import { LeadsPage } from './pages/LeadsPage';
 import { LoginPage } from './pages/LoginPage';
@@ -27,14 +28,16 @@ import { SettingsPage } from './pages/SettingsPage';
 import { UsersPage } from './pages/UsersPage';
 import { AttendancePage } from './pages/AttendancePage';
 import { ExpensesPage, SalesExpensePage } from './pages/ExpensesPages';
+import { ImplantExpensesPage, LabExpensesPage } from './pages/LabExpensesPages';
 import { FinanceManagerPage } from './pages/FinanceManagerPage';
-import { MyPayrollPage, MyWorkPage, OutstandingPage } from './pages/OwnFinancePages';
+import { OutstandingPage } from './pages/OwnFinancePages';
 import { OrthoCasePage } from './pages/OrthoCasePage';
 import { PayrollPage } from './pages/PayrollPage';
 import { ReportsPage } from './pages/ReportsPage';
+import { DailySheetPage, TodayPage } from './pages/TodayPage';
 
 export function App() {
-  const { me, loading } = useAuth();
+  const { me, loading, can } = useAuth();
 
   if (loading) {
     return <p className="centered">جارٍ التحميل…</p>;
@@ -49,6 +52,21 @@ export function App() {
     );
   }
 
+  // Owner decision 2026-11-03: the Moderator's workspace is intake only — no other screen is routed for it (old URLs go home).
+  if (me.role === 'MODERATOR') {
+    return (
+      <Routes>
+        <Route element={<AppShell />}>
+          <Route index element={<ModeratorHome />} />
+          {can('Intake.Leads.Create') && <Route path="intake/lead" element={<IntakeLeadPage />} />}
+          {can('Intake.Patients.Create') && <Route path="intake/patient" element={<IntakePatientPage />} />}
+          <Route path="change-password" element={<ChangePasswordPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Routes>
+    );
+  }
+
   // Route guards are usability only; the backend enforces every permission.
   return (
     <Routes>
@@ -57,12 +75,15 @@ export function App() {
       <Route element={<AppShell />}>
         <Route index element={<HomePage />} />
         <Route path="patients" element={<PatientsSearchPage />} />
-        <Route path="patients/new" element={<RegisterPatientPage />} />
+        {/* Owner decision 2026-11-03: only the Manager registers here; Sales / Reception no longer creates patients (the old URL goes home,
+            never to the patient-file route). */}
+        <Route path="patients/new" element={can('Patients.Register') ? <RegisterPatientPage /> : <Navigate to="/" replace />} />
         <Route path="patients/:id" element={<PatientPage />} />
         <Route path="leads" element={<LeadsPage />} />
         <Route path="leads/:id" element={<LeadPage />} />
-        <Route path="follow-ups" element={<FollowUpsPage />} />
-        <Route path="follow-ups/:id" element={<FollowUpPage />} />
+        {/* Owner decision 2026-11-03: no manual follow-ups for Sales / Reception — the old URLs fall through to the home page. */}
+        {can('Crm.FollowUps.Manage') && <Route path="follow-ups" element={<FollowUpsPage />} />}
+        {can('Crm.FollowUps.Manage') && <Route path="follow-ups/:id" element={<FollowUpPage />} />}
         <Route path="users" element={<UsersPage />} />
         <Route path="doctors" element={<DoctorsPage />} />
         <Route path="sales" element={<SalesPage />} />
@@ -74,9 +95,11 @@ export function App() {
         <Route path="my-schedule" element={<DoctorSchedulePage />} />
         <Route path="visits/:id" element={<VisitPage />} />
         <Route path="referrals" element={<ReferralsPage />} />
-        <Route path="feedback" element={<FeedbackQueuePage />} />
+        <Route path="feedback" element={<FeedbackPage />} />
         <Route path="feedback-results" element={<FeedbackResultsPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
+        {can('Reports.DailySheet.Read') && <Route path="today" element={<TodayPage />} />}
+        {can('Reports.DailySheet.Read') && <Route path="daily-sheet" element={<DailySheetPage />} />}
         <Route path="finance" element={<FinanceManagerPage />} />
         <Route path="payroll" element={<PayrollPage />} />
         <Route path="expenses" element={<ExpensesPage />} />
@@ -84,9 +107,9 @@ export function App() {
         <Route path="reports" element={<ReportsPage />} />
         <Route path="attendance" element={<AttendancePage />} />
         <Route path="outstanding" element={<OutstandingPage />} />
+        {can('Reports.LabExpenses.Read') && <Route path="lab-expenses" element={<LabExpensesPage />} />}
+        {can('Reports.LabExpenses.Read') && <Route path="implant-expenses" element={<ImplantExpensesPage />} />}
         <Route path="ortho/:id" element={<OrthoCasePage />} />
-        <Route path="my-work" element={<MyWorkPage />} />
-        <Route path="my-payroll" element={<MyPayrollPage />} />
         <Route path="change-password" element={<ChangePasswordPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

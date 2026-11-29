@@ -132,6 +132,97 @@ public sealed partial class DeploymentConfigLintTests
         Assert.DoesNotContain("build-push-action", production); // production never rebuilds
     }
 
+    [Fact] // nightly #29: Caddy publishes SHA-512 checksums; `sha256sum -c` found "no properly formatted checksum lines"
+    public void Nightly_caddy_download_is_pinned_and_verified_with_sha512()
+    {
+        var nightly = File.ReadAllText(Path.Combine(Root, ".github", "workflows", "nightly.yml")).Replace("\r\n", "\n", StringComparison.Ordinal);
+        var start = nightly.IndexOf("- name: Caddy (", StringComparison.Ordinal);
+        Assert.True(start >= 0, "the nightly E2E job downloads Caddy");
+        var end = nightly.IndexOf("\n      - name:", start + 1, StringComparison.Ordinal);
+        var step = nightly[start..end];
+
+        Assert.Matches(@"CADDY_VERSION: ""2\.10\.2""", step); // the pinned release
+        Assert.Matches(@"CADDY_LINUX_AMD64_SHA512: ""[0-9a-f]{128}""", step); // the pinned digest, 512 bits
+        Assert.Contains("set -Eeuo pipefail", step);
+        Assert.Contains("sha512sum --check --strict -", step);
+        Assert.Contains(@"[[ ""${published}"" == ""${CADDY_LINUX_AMD64_SHA512}"" ]]", step); // and equal to the release's own line
+        Assert.DoesNotContain("sha256sum", step);
+        Assert.DoesNotContain("|| true", step);
+        Assert.DoesNotContain("continue-on-error", step);
+    }
+
+    [Fact] // nightly #29: "Access to the path '/run/secrets/migrator_db_conn' is denied" — Compose bind-mounts file secrets as-is
+    public void Local_secret_files_are_readable_by_exactly_the_container_that_mounts_them()
+    {
+        // Service → image user, from the local build (which Dockerfile) and that Dockerfile's final USER.
+        var local = Services(Compose("docker-compose.local.yml"));
+        int UserOf(string service)
+        {
+            var dockerfile = ((YamlMappingNode)((YamlMappingNode)local[service])["build"])["dockerfile"].ToString();
+            var text = File.ReadAllText(Path.Combine(Root, dockerfile));
+            return int.Parse(Regex.Matches(text[text.LastIndexOf("\nFROM ", StringComparison.Ordinal)..], @"^USER\s+(\d+)", RegexOptions.Multiline).Last().Groups[1].Value);
+        }
+
+        // Secret → file name and → the one service that mounts it (the frozen separation above).
+        var prod = Compose("docker-compose.prod.yml");
+        var files = ((YamlMappingNode)prod["secrets"]).Children.ToDictionary(
+            p => p.Key.ToString(), p => Path.GetFileName(((YamlMappingNode)p.Value)["file"].ToString()), StringComparer.Ordinal);
+        var expected = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var (service, node) in Services(prod).Children)
+        {
+            foreach (var secret in List((YamlMappingNode)node, "secrets"))
+            {
+                expected.Add(files[secret], UserOf(service.ToString())); // Add: a secret mounted by two services fails here
+            }
+        }
+
+        var grant = File.ReadAllText(Path.Combine(Root, "deploy", "local", "grant-secret-access.sh"));
+        var uids = Regex.Matches(grant, @"^([A-Z_]+_UID)=(\d+)", RegexOptions.Multiline).ToDictionary(m => m.Groups[1].Value, m => int.Parse(m.Groups[2].Value));
+        var granted = Regex.Matches(grant, @"\[([^\]]+)\]=\$([A-Z_]+_UID)").ToDictionary(m => m.Groups[1].Value, m => uids[m.Groups[2].Value]);
+        foreach (var (file, uid) in expected)
+        {
+            Assert.True(granted.TryGetValue(file, out var actual) && actual == uid, $"{file} must be readable by UID {uid}");
+        }
+
+        // The only extra grants: the restore drill's test recovery keys, read by the backup image's user.
+        Assert.Equal(["test-recovery-1.agekey", "test-recovery-2.agekey"], granted.Keys.Except(expected.Keys).Order(StringComparer.Ordinal));
+        Assert.All(granted.Where(g => g.Key.StartsWith("test-recovery-", StringComparison.Ordinal)), g => Assert.Equal(UserOf("backup"), g.Value));
+
+        // Least privilege: owner-only mode plus one named-user ACL; nothing in deploy/local loosens permissions.
+        Assert.Contains("chmod 0600", grant);
+        Assert.Contains(@"setfacl --modify ""u:${READER[$name]}:r""", grant);
+        foreach (var script in Directory.GetFiles(Path.Combine(Root, "deploy", "local"), "*.sh"))
+        {
+            Assert.DoesNotMatch(@"chmod\s+(-R\s+)?(0?7[0-7][0-7]|0?[0-7][0-7][4-7]|[augo]*\+r|a\+|o\+)", File.ReadAllText(script));
+        }
+
+        Assert.Contains("grant-secret-access.sh", File.ReadAllText(Path.Combine(Root, "deploy", "local", "generate-secrets.sh")));
+        Assert.Contains("grant-secret-access.sh", File.ReadAllText(Path.Combine(Root, "deploy", "local", "run-compose-smoke.sh")));
+        Assert.Contains("install -yq age acl", File.ReadAllText(Path.Combine(Root, ".github", "workflows", "nightly.yml")));
+    }
+
+    [Fact] // found behind nightly #29's migrator failure by a local run of the full compose smoke
+    public void Compose_smoke_and_backup_image_avoid_the_latent_failures()
+    {
+        var smoke = File.ReadAllText(Path.Combine(Root, "deploy", "local", "run-compose-smoke.sh"));
+        // `… | grep -q` under `set -o pipefail`: grep exits at its match, the writer dies of SIGPIPE (141) and the smoke stops silently.
+        Assert.DoesNotMatch(@"\|\s*grep\s+-[a-zA-Z]*q", smoke);
+        // Plain HTTP is published on the local stack's own port, not on the HTTPS port smoke.sh would derive.
+        var web = (YamlMappingNode)Services(Compose("docker-compose.local.yml"))["web"];
+        Assert.Contains("127.0.0.1:8080:80", List(web, "ports"));
+        Assert.Contains("SMOKE_HTTP_BASE=http://localhost:8080 bash deploy/scripts/smoke.sh https://localhost:8443", smoke);
+
+        var backup = File.ReadAllText(Path.Combine(Root, "deploy", "docker", "Dockerfile.backup"));
+        // BuildKit gives implicitly created parents of `COPY --chmod` the same mode (0444 = untraversable): create them first.
+        var sqlDir = backup.IndexOf("install -d -o root -g root -m 0755 /opt/clinic-backup/sql", StringComparison.Ordinal);
+        Assert.True(sqlDir >= 0 && sqlDir < backup.IndexOf("COPY --chmod=0444", StringComparison.Ordinal), "the SQL directory exists before the COPY");
+        // The backup_state volume takes its mount point's owner on creation: it must belong to the backup image's user.
+        var service = (YamlMappingNode)Services(Compose("docker-compose.prod.yml"))["backup"];
+        Assert.Contains("backup_state:/var/lib/clinic-backup", List(service, "volumes"));
+        Assert.Contains("install -d -o 70 -g 70 -m 0700 /var/lib/clinic-backup", backup);
+        Assert.Matches(@"(?m)^USER 70\s*$", backup);
+    }
+
     [Fact]
     public void Caddyfile_hides_internal_routes_sets_headers_and_scrubs_access_logs()
     {

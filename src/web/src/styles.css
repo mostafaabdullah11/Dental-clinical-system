@@ -1,60 +1,76 @@
 /* ───────────────────────── Design tokens ───────────────────────── */
 :root {
-  /* Brand blues */
-  --blue-50: #f1f6fe;
-  --blue-100: #e2edfc;
-  --blue-200: #c4dbf8;
-  --blue-300: #96bff2;
-  --blue-400: #5e9be8;
-  --blue-500: #2f7bdb;
-  --blue-600: #1b64c9;
-  --blue-700: #154fa3;
-  --blue-800: #123f82;
-  --blue-900: #0e2f61;
+  /* Brand — the clinic logo's blue (#296DA5) and its tints / shades */
+  --blue-25: #f9fbfd;
+  --blue-50: #f1f7fc;
+  --blue-100: #e0edf7;
+  --blue-200: #c3dbee;
+  --blue-300: #96bede;
+  --blue-400: #629ac8;
+  --blue-500: #3a7eb6;
+  --blue-600: #296da5;
+  --blue-700: #205b8a;
+  --blue-800: #1a4970;
+  --blue-900: #143957;
+  --blue-950: #0d263b;
+  --brand: var(--blue-600);
 
-  /* Neutrals */
-  --gray-25: #fbfcfe;
-  --gray-50: #f5f7fa;
-  --gray-100: #edf0f5;
-  --gray-200: #e0e5ed;
-  --gray-300: #cbd3df;
-  --gray-400: #9aa6b8;
-  --gray-500: #66738a;
-  --gray-700: #334155;
-  --gray-900: #0f1c2e;
+  /* Neutrals (cool slate, tuned to the brand) */
+  --gray-25: #fbfcfd;
+  --gray-50: #f6f8fa;
+  --gray-100: #eef1f5;
+  --gray-200: #e3e8ee;
+  --gray-300: #cfd6df;
+  --gray-400: #9ca7b5;
+  --gray-500: #5b6779;
+  --gray-600: #475467;
+  --gray-700: #344054;
+  --gray-800: #1d2939;
+  --gray-900: #101828;
 
   /* Semantic */
-  --success: #0e7a52;
-  --success-bg: #e5f5ee;
-  --warning: #a35a00;
-  --warning-bg: #fff3dd;
+  --success: #0f7b55;
+  --success-bg: #e7f6ef;
+  --success-border: #b7e2cd;
+  --warning: #9a5300;
+  --warning-bg: #fff4e0;
+  --warning-border: #f3d29b;
   --danger: #b42318;
-  --danger-bg: #fdebe9;
+  --danger-bg: #fdecea;
+  --danger-border: #f5c2bd;
 
-  /* Legacy aliases (older rules and pages) */
-  --bg: var(--gray-50);
+  /* Surfaces and aliases */
+  --bg: #f4f7fa;
   --panel: #ffffff;
   --text: var(--gray-900);
   --muted: var(--gray-500);
   --accent: var(--blue-600);
   --border: var(--gray-200);
+  --border-strong: var(--gray-300);
 
-  --radius-sm: 6px;
-  --radius: 10px;
-  --radius-lg: 14px;
-  --shadow-sm: 0 1px 2px rgb(15 28 46 / 6%);
-  --shadow: 0 2px 6px rgb(15 28 46 / 7%), 0 1px 2px rgb(15 28 46 / 5%);
-  --shadow-lg: 0 12px 32px rgb(15 28 46 / 16%);
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 16px;
+  --shadow-xs: 0 1px 2px rgb(16 24 40 / 5%);
+  --shadow-sm: 0 1px 2px rgb(16 24 40 / 4%), 0 1px 3px rgb(16 24 40 / 6%);
+  --shadow: 0 6px 14px -4px rgb(16 24 40 / 9%), 0 2px 5px -2px rgb(16 24 40 / 6%);
+  --shadow-lg: 0 24px 48px -12px rgb(16 24 40 / 24%), 0 8px 16px -8px rgb(16 24 40 / 10%);
+  --ring: 0 0 0 3px rgb(41 109 165 / 22%);
+  --ring-danger: 0 0 0 3px rgb(180 35 24 / 15%);
+  --ease: cubic-bezier(0.2, 0, 0, 1);
 
-  --sidebar-width: 17rem;
-  --topbar-height: 3.75rem;
+  --sidebar-width: 16.5rem;
+  --topbar-height: 4rem;
 
-  font-family: 'Segoe UI Variable Text', 'Segoe UI', Tahoma, 'Noto Sans Arabic', system-ui, -apple-system, sans-serif;
+  font-family: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, system-ui, -apple-system, sans-serif;
   font-size: 15px;
-  line-height: 1.55;
+  line-height: 1.6;
   color: var(--text);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  scrollbar-color: var(--gray-300) transparent;
 }
 
 * {
@@ -66,29 +82,39 @@ body {
   background: var(--bg);
 }
 
+::selection {
+  background: var(--blue-100);
+  color: var(--blue-900);
+}
+
 a {
   color: var(--blue-700);
   text-decoration: none;
+  text-underline-offset: 0.2em;
 }
 
 a:hover {
+  color: var(--blue-800);
   text-decoration: underline;
 }
 
 :focus-visible {
-  outline: 3px solid var(--blue-300);
-  outline-offset: 1px;
+  outline: 2px solid var(--blue-500);
+  outline-offset: 2px;
 }
 
 h1 {
-  font-size: 1.55rem;
-  line-height: 1.3;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.35;
   margin: 0 0 1rem;
   color: var(--gray-900);
 }
 
 h2 {
   font-size: 1.1rem;
+  font-weight: 600;
+  line-height: 1.4;
   margin: 0 0 0.75rem;
   width: 100%;
   color: var(--gray-900);
@@ -96,15 +122,23 @@ h2 {
 
 h3 {
   font-size: 1rem;
+  font-weight: 600;
   margin: 1rem 0 0.5rem;
+  color: var(--gray-800);
 }
 
 h4 {
   margin: 0.5rem 0;
+  font-weight: 600;
 }
 
 p {
   margin: 0.4rem 0 0.8rem;
+}
+
+strong,
+b {
+  font-weight: 600;
 }
 
 .centered {
@@ -119,9 +153,15 @@ p {
   text-align: start;
 }
 
+.icon {
+  flex-shrink: 0;
+  vertical-align: -0.22em;
+}
+
 /* ───────────────────────── Application shell ───────────────────────── */
 .shell {
   min-height: 100vh;
+  animation: fade-in 0.28s var(--ease);
   display: grid;
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
   grid-template-rows: var(--topbar-height) minmax(0, 1fr);
@@ -135,85 +175,114 @@ p {
   position: sticky;
   top: 0;
   height: 100vh;
-  overflow-y: auto;
   background: #ffffff;
   border-inline-end: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  padding: 0 0.75rem 1rem;
   z-index: 30;
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 0.7rem;
-  height: var(--topbar-height);
-  padding: 0 0.5rem;
-  margin-bottom: 0.25rem;
-  color: var(--blue-800);
-  font-weight: 700;
-  font-size: 1.02rem;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 1.15rem 1.25rem 1rem;
+  border-bottom: 1px solid var(--gray-100);
   flex-shrink: 0;
 }
 
-.brand-mark {
-  width: 2.3rem;
-  height: 2.3rem;
-  border-radius: 10px;
-  background: linear-gradient(145deg, var(--blue-500), var(--blue-700));
-  color: #fff;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
+.brand-lockup {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  min-width: 0;
 }
 
-.brand small {
+.brand-logo {
   display: block;
-  font-weight: 500;
-  font-size: 0.74rem;
-  color: var(--gray-500);
-  margin-top: -0.15rem;
+  height: 3.9rem;
+  width: auto;
+  max-width: 100%;
+  color: var(--brand);
 }
 
-.nav-group {
-  margin-top: 0.9rem;
+.brand-caption {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--gray-500);
+}
+
+.sidebar-close {
+  display: none;
+}
+
+.nav {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 0.85rem 0.75rem 1rem;
+  scrollbar-width: thin;
+}
+
+.nav-group + .nav-group {
+  margin-top: 1.1rem;
 }
 
 .nav-heading {
-  padding: 0 0.7rem;
-  margin-bottom: 0.25rem;
+  padding: 0 0.75rem;
+  margin-bottom: 0.3rem;
   font-size: 0.72rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--gray-400);
-  letter-spacing: 0.02em;
 }
 
 .sidebar a {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 0.65rem;
-  padding: 0.5rem 0.7rem;
+  gap: 0.7rem;
+  min-height: 2.5rem;
+  padding: 0.45rem 0.75rem;
   margin-bottom: 2px;
-  border-radius: 8px;
+  border-radius: 10px;
   color: var(--gray-700);
-  font-size: 0.93rem;
+  font-size: 0.92rem;
+  font-weight: 500;
+  transition:
+    background-color 0.15s var(--ease),
+    color 0.15s var(--ease);
 }
 
 .sidebar a:hover {
   background: var(--gray-50);
+  color: var(--gray-900);
   text-decoration: none;
 }
 
 .sidebar a.active {
-  background: var(--blue-100);
+  background: var(--blue-50);
   color: var(--blue-800);
   font-weight: 600;
 }
 
+.sidebar a.active::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: -0.75rem;
+  inset-block: 0.5rem;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--blue-600);
+}
+
 .sidebar a .icon {
   color: var(--gray-400);
-  flex-shrink: 0;
+  transition: color 0.15s var(--ease);
+}
+
+.sidebar a:hover .icon {
+  color: var(--gray-600);
 }
 
 .sidebar a.active .icon {
@@ -226,9 +295,22 @@ p {
   color: #fff;
   border-radius: 999px;
   font-size: 0.72rem;
-  padding: 0.05rem 0.45rem;
-  min-width: 1.3rem;
+  font-weight: 600;
+  line-height: 1.6;
+  padding: 0 0.45rem;
+  min-width: 1.35rem;
   text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.sidebar-foot {
+  flex-shrink: 0;
+  padding: 0.75rem;
+  border-top: 1px solid var(--gray-100);
+}
+
+.sidebar-foot a {
+  margin-bottom: 0;
 }
 
 .topbar {
@@ -238,57 +320,80 @@ p {
   z-index: 20;
   display: flex;
   align-items: center;
-  gap: 1rem;
-  padding: 0 1.5rem;
-  background: rgb(255 255 255 / 92%);
-  backdrop-filter: blur(6px);
+  gap: 0.85rem;
+  padding: 0 2rem;
+  background: rgb(255 255 255 / 88%);
+  backdrop-filter: saturate(180%) blur(8px);
   border-bottom: 1px solid var(--border);
 }
 
 .topbar .page-title {
-  font-size: 1.05rem;
-  font-weight: 700;
-  color: var(--gray-900);
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--gray-800);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.topbar-mark {
+  display: none;
 }
 
 .topbar .who {
   margin-inline-start: auto;
   display: flex;
   align-items: center;
-  gap: 0.7rem;
+  gap: 0.75rem;
 }
 
 .avatar {
-  width: 2.15rem;
-  height: 2.15rem;
+  width: 2.3rem;
+  height: 2.3rem;
   border-radius: 50%;
-  background: var(--blue-100);
+  background: linear-gradient(140deg, var(--blue-100), var(--blue-200));
   color: var(--blue-800);
   font-weight: 700;
   display: grid;
   place-items: center;
   flex-shrink: 0;
+  box-shadow: inset 0 0 0 1px rgb(41 109 165 / 12%);
 }
 
 .who-text {
-  line-height: 1.2;
+  line-height: 1.25;
+  min-width: 0;
 }
 
 .who-text strong {
   display: block;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--gray-900);
+  white-space: nowrap;
 }
 
 .who-text span {
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   color: var(--gray-500);
+  white-space: nowrap;
+}
+
+.topbar .who > button.secondary {
+  min-height: 2.25rem;
+  padding: 0.35rem 0.8rem;
+  color: var(--gray-700);
+  font-weight: 500;
 }
 
 .menu-toggle {
   display: none;
   background: transparent;
   color: var(--gray-700);
-  padding: 0.35rem;
+  padding: 0.4rem;
+  min-height: 2.5rem;
+  min-width: 2.5rem;
   border: 1px solid var(--border);
 }
 
@@ -306,40 +411,56 @@ p {
 
 .content {
   grid-area: main;
-  padding: 1.5rem 1.75rem 3rem;
+  padding: 1.75rem 2rem 3rem;
   min-width: 0;
   overflow-x: auto;
+}
+
+.content-inner {
+  max-width: 96rem;
+  margin-inline: auto;
 }
 
 /* ───────────────────────── Page header ───────────────────────── */
 .page-header {
   display: flex;
-  align-items: flex-start;
+  align-items: flex-end;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.75rem 1.25rem;
-  margin-bottom: 1.25rem;
+  margin-bottom: 1.5rem;
 }
 
 .page-header h1 {
   margin: 0;
 }
 
+/* Pages that open with a plain heading get the same rhythm as PageHeader. */
+.content-inner > section > h1:first-child {
+  margin-bottom: 1.35rem;
+}
+
 .page-header .lead {
-  margin: 0.2rem 0 0;
+  margin: 0.3rem 0 0;
   color: var(--gray-500);
+  font-size: 0.92rem;
 }
 
 .crumbs {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.4rem;
   font-size: 0.8rem;
   color: var(--gray-500);
-  margin-bottom: 0.25rem;
+  margin-bottom: 0.35rem;
 }
 
 .crumbs a {
   color: var(--gray-500);
+}
+
+.crumbs a:hover {
+  color: var(--blue-700);
 }
 
 .page-actions {
@@ -353,18 +474,30 @@ p {
 .card {
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
-  padding: 1.15rem 1.25rem;
+  padding: 1.25rem 1.35rem;
   margin-bottom: 1.25rem;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-  width: min(100%, 26rem);
+  gap: 0.85rem;
+  width: min(100%, 28rem);
+}
+
+.card > h2:first-child,
+.card > h3:first-child {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+/* A card's own action button sits at the start at its natural width, not stretched across the card. */
+.card > button {
+  align-self: flex-start;
+  min-width: 8rem;
 }
 
 .card.narrow {
-  width: min(100%, 36rem);
+  width: min(100%, 38rem);
 }
 
 .card.inline {
@@ -375,6 +508,10 @@ p {
   align-items: flex-end;
 }
 
+.card.inline > h2 {
+  flex-basis: 100%;
+}
+
 .card:has(table),
 .card:has(.chart) {
   width: 100%;
@@ -383,7 +520,7 @@ p {
 .section {
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
   margin-bottom: 1.25rem;
   min-width: 0;
@@ -394,7 +531,7 @@ p {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.85rem 1.15rem;
+  padding: 0.95rem 1.25rem;
   border-bottom: 1px solid var(--gray-100);
 }
 
@@ -402,20 +539,33 @@ p {
   margin: 0;
   width: auto;
   font-size: 1rem;
+  font-weight: 600;
 }
 
 .section > header .sub {
+  display: block;
+  margin-top: 0.1rem;
   color: var(--gray-500);
-  font-size: 0.82rem;
+  font-size: 0.8rem;
 }
 
 .section .body-pad {
-  padding: 1rem 1.15rem;
+  padding: 1.1rem 1.25rem;
+}
+
+.section:has(> table),
+.card:has(> table) {
+  overflow-x: auto;
+}
+
+.section:has(> table) > header {
+  position: sticky;
+  inset-inline-start: 0;
 }
 
 .section table {
   border: 0;
-  border-radius: 0 0 var(--radius) var(--radius);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
   box-shadow: none;
 }
 
@@ -437,49 +587,64 @@ p {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+.grid > .section,
+.grid > .stat {
+  margin-bottom: 0;
+}
+
 .stat {
   display: flex;
-  align-items: flex-start;
-  gap: 0.8rem;
-  padding: 1rem 1.1rem;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 1.05rem 1.2rem;
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
   color: inherit;
   min-width: 0;
+  transition:
+    border-color 0.15s var(--ease),
+    box-shadow 0.15s var(--ease),
+    transform 0.15s var(--ease);
 }
 
 a.stat:hover {
   text-decoration: none;
-  border-color: var(--blue-300);
+  color: inherit;
+  border-color: var(--blue-200);
   box-shadow: var(--shadow);
+  transform: translateY(-1px);
 }
 
 .stat-icon {
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: 10px;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 12px;
   display: grid;
   place-items: center;
-  background: var(--blue-100);
-  color: var(--blue-700);
+  background: var(--blue-50);
+  color: var(--blue-600);
+  box-shadow: inset 0 0 0 1px var(--blue-100);
   flex-shrink: 0;
 }
 
 .stat.tone-success .stat-icon {
   background: var(--success-bg);
   color: var(--success);
+  box-shadow: inset 0 0 0 1px var(--success-border);
 }
 
 .stat.tone-warning .stat-icon {
   background: var(--warning-bg);
   color: var(--warning);
+  box-shadow: inset 0 0 0 1px var(--warning-border);
 }
 
 .stat.tone-danger .stat-icon {
   background: var(--danger-bg);
   color: var(--danger);
+  box-shadow: inset 0 0 0 1px var(--danger-border);
 }
 
 .stat-label,
@@ -490,11 +655,12 @@ a.stat:hover {
 
 .stat-label {
   font-size: 0.82rem;
+  font-weight: 500;
   color: var(--gray-500);
 }
 
 .stat-value {
-  font-size: 1.55rem;
+  font-size: 1.6rem;
   font-weight: 700;
   line-height: 1.25;
   color: var(--gray-900);
@@ -505,7 +671,7 @@ a.stat:hover {
   font-size: 0.78rem;
   font-weight: 500;
   color: var(--gray-500);
-  margin-inline-start: 0.25rem;
+  margin-inline-start: 0.3rem;
 }
 
 .stat-hint {
@@ -517,10 +683,18 @@ a.stat:hover {
 .field {
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
-  font-size: 0.88rem;
+  gap: 0.4rem;
+  font-size: 0.875rem;
   color: var(--gray-700);
   font-weight: 500;
+}
+
+/* A field whose control the page marks as required shows the asterisk (pages with their own marker keep theirs). */
+.field:has(> :is(input, select, textarea):required):not(:has(.required)):not(.login-panel *) > span:first-child::after {
+  content: ' *';
+  content: ' *' / '';
+  color: var(--danger);
+  font-weight: 700;
 }
 
 .field.checkbox,
@@ -531,26 +705,83 @@ a.stat:hover {
 }
 
 .field-error {
+  position: relative;
+  display: block;
+  padding-inline-start: 1.35rem;
   color: var(--danger);
-  font-weight: 400;
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.field-error::before {
+  content: '!';
+  content: '!' / '';
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0.1rem;
+  display: grid;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: var(--danger);
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1;
 }
 
 input,
 select,
 textarea {
-  padding: 0.5rem 0.7rem;
+  padding: 0.5rem 0.8rem;
   border: 1px solid var(--gray-300);
-  border-radius: var(--radius-sm);
+  border-radius: 10px;
   background: #fff;
   color: var(--gray-900);
   font: inherit;
-  min-height: 2.4rem;
+  min-height: 2.6rem;
+  box-shadow: var(--shadow-xs);
+  transition:
+    border-color 0.15s var(--ease),
+    box-shadow 0.15s var(--ease),
+    background-color 0.15s var(--ease);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--gray-400);
+}
+
+select:not([multiple]) {
+  appearance: none;
+  padding-inline-end: 2.3rem;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--gray-500) 50%),
+    linear-gradient(135deg, var(--gray-500) 50%, transparent 50%);
+  background-repeat: no-repeat;
+  background-size: 5px 5px;
+  background-position:
+    left 0.95rem center,
+    left calc(0.95rem + 5px) center;
+}
+
+select.ltr:not([multiple]) {
+  background-position:
+    right calc(0.95rem + 5px) center,
+    right 0.95rem center;
 }
 
 input[type='checkbox'],
 input[type='radio'] {
   min-height: auto;
+  width: 1.05rem;
+  height: 1.05rem;
+  margin: 0;
+  box-shadow: none;
   accent-color: var(--blue-600);
+  cursor: pointer;
 }
 
 input:hover,
@@ -562,15 +793,43 @@ textarea:hover {
 input:focus,
 select:focus,
 textarea:focus {
-  outline: 3px solid var(--blue-200);
-  outline-offset: 0;
+  outline: none;
   border-color: var(--blue-500);
+  box-shadow: var(--ring);
+}
+
+input[type='checkbox']:focus,
+input[type='radio']:focus {
+  box-shadow: none;
+}
+
+input[type='checkbox']:focus-visible,
+input[type='radio']:focus-visible {
+  outline: 2px solid var(--blue-500);
+  outline-offset: 2px;
 }
 
 input:disabled,
-select:disabled {
-  background: var(--gray-50);
+select:disabled,
+textarea:disabled {
+  background-color: var(--gray-50);
   color: var(--gray-500);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+input[readonly] {
+  background-color: var(--gray-50);
+}
+
+.field:has(.field-error) :is(input, select, textarea),
+:is(input, select, textarea)[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.field:has(.field-error) :is(input, select, textarea):focus,
+:is(input, select, textarea)[aria-invalid='true']:focus {
+  box-shadow: var(--ring-danger);
 }
 
 input.short {
@@ -585,20 +844,28 @@ input.wide {
 
 textarea {
   width: 100%;
+  min-height: 5.5rem;
   resize: vertical;
+  line-height: 1.6;
 }
 
 button {
-  padding: 0.5rem 1rem;
+  padding: 0.5rem 1.05rem;
   border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  border-radius: 10px;
   background: var(--blue-600);
   color: #fff;
   font: inherit;
+  font-size: 0.92rem;
   font-weight: 600;
+  line-height: 1.4;
   cursor: pointer;
-  min-height: 2.4rem;
-  transition: background 0.12s ease;
+  min-height: 2.6rem;
+  transition:
+    background-color 0.15s var(--ease),
+    border-color 0.15s var(--ease),
+    color 0.15s var(--ease),
+    box-shadow 0.15s var(--ease);
 }
 
 button:hover:not(:disabled) {
@@ -610,22 +877,40 @@ button:active:not(:disabled) {
 }
 
 button:disabled {
-  opacity: 0.5;
+  opacity: 0.55;
   cursor: not-allowed;
+}
+
+/* A primary action that is not available yet reads as neutral grey, not as a washed-out brand button. */
+button:disabled:not(.secondary, .link, .ghost, .chip, .icon-button, .star) {
+  background: var(--gray-200);
+  border-color: transparent;
+  color: var(--gray-500);
+  opacity: 1;
 }
 
 button.secondary {
   background: #fff;
   color: var(--blue-700);
-  border-color: var(--blue-300);
+  border-color: var(--gray-300);
+  box-shadow: var(--shadow-xs);
 }
 
 button.secondary:hover:not(:disabled) {
   background: var(--blue-50);
+  border-color: var(--blue-200);
+}
+
+button.secondary:active:not(:disabled) {
+  background: var(--blue-100);
 }
 
 button.danger-button {
   background: var(--danger);
+}
+
+button.danger-button:hover:not(:disabled) {
+  background: #912018;
 }
 
 button.link {
@@ -635,11 +920,13 @@ button.link {
   font-weight: 500;
   padding: 0;
   min-height: auto;
+  box-shadow: none;
 }
 
 button.link:hover:not(:disabled) {
   background: none;
   text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 button.link.danger,
@@ -659,20 +946,71 @@ button.link.danger,
   font-size: 0.85rem;
 }
 
+.error,
+.ok {
+  position: relative;
+  padding: 0.7rem 0.9rem;
+  padding-inline-start: 2.45rem;
+  border-radius: var(--radius);
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
 .error {
   background: var(--danger-bg);
   color: var(--danger);
-  border: 1px solid #f3c1bc;
-  padding: 0.6rem 0.85rem;
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--danger-border);
 }
 
 .ok {
   background: var(--success-bg);
   color: var(--success);
-  border: 1px solid #b9e3d0;
-  padding: 0.6rem 0.85rem;
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--success-border);
+  animation: rise-in 0.22s var(--ease);
+}
+
+.error::before,
+.ok::before {
+  position: absolute;
+  inset-inline-start: 0.85rem;
+  top: 0.85rem;
+  display: grid;
+  place-items: center;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.error::before {
+  content: '!';
+  content: '!' / '';
+  background: var(--danger);
+}
+
+.ok::before {
+  content: '✓';
+  content: '✓' / '';
+  background: var(--success);
+}
+
+p.error,
+p.ok {
+  margin: 0.4rem 0 0.8rem;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .subsection {
@@ -718,11 +1056,11 @@ table {
   border-spacing: 0;
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
   overflow: hidden;
   margin-bottom: 1.25rem;
-  font-size: 0.92rem;
+  font-size: 0.9rem;
 }
 
 .card table,
@@ -735,37 +1073,58 @@ th {
   background: var(--gray-50);
   color: var(--gray-500);
   font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.01em;
+  font-weight: 600;
   white-space: nowrap;
 }
 
 th,
 td {
   text-align: start;
-  padding: 0.65rem 0.85rem;
+  padding: 0.7rem 1rem;
   border-bottom: 1px solid var(--gray-100);
   vertical-align: middle;
+}
+
+thead th {
+  border-bottom-color: var(--gray-200);
 }
 
 tbody tr:last-child td {
   border-bottom: 0;
 }
 
-tbody tr:hover td {
-  background: var(--blue-50);
+tbody tr td {
+  transition: background-color 0.12s var(--ease);
 }
 
+tbody tr:hover td {
+  background: var(--blue-25);
+}
+
+/* Action buttons stay inside a normal table cell (a flex cell loses the row's borders and height). */
 td.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  align-items: center;
+  display: table-cell;
+}
+
+td.actions > :is(button, a, span, details) {
+  margin-block: 0.15rem;
+  margin-inline-end: 0.35rem;
+  vertical-align: middle;
+}
+
+td.actions > :last-child {
+  margin-inline-end: 0;
 }
 
 td.num,
 th.num {
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+td.num {
+  font-weight: 500;
+  color: var(--gray-800);
 }
 
 tr.detail td {
@@ -776,45 +1135,73 @@ tr.unread td {
   font-weight: 700;
 }
 
+td :is(input, select):not([type='checkbox']):not([type='radio']) {
+  min-height: 2.25rem;
+  padding-block: 0.3rem;
+}
+
+td button:not(.link, .icon-button, .chip) {
+  min-height: 2.25rem;
+  padding: 0.3rem 0.8rem;
+  font-size: 0.85rem;
+}
+
 /* ───────────────────────── Badges ───────────────────────── */
 .badge {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
-  padding: 0.12rem 0.6rem;
+  gap: 0.35rem;
+  padding: 0.1rem 0.6rem;
   border-radius: 999px;
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 600;
+  line-height: 1.55;
   background: var(--gray-100);
   color: var(--gray-700);
   white-space: nowrap;
+  box-shadow: inset 0 0 0 1px rgb(16 24 40 / 6%);
+}
+
+.badge:is(.on, .off, .tone-success, .tone-danger, .tone-info, .tone-warning, .tone-neutral)::before {
+  content: '';
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.8;
+  flex-shrink: 0;
 }
 
 .badge.on,
 .badge.tone-success {
   background: var(--success-bg);
   color: var(--success);
+  box-shadow: inset 0 0 0 1px var(--success-border);
 }
 
 .badge.off,
 .badge.tone-danger {
   background: var(--danger-bg);
   color: var(--danger);
+  box-shadow: inset 0 0 0 1px var(--danger-border);
 }
 
 .badge.tone-info {
-  background: var(--blue-100);
+  background: var(--blue-50);
   color: var(--blue-800);
+  box-shadow: inset 0 0 0 1px var(--blue-200);
 }
 
 .badge.tone-warning {
   background: var(--warning-bg);
   color: var(--warning);
+  box-shadow: inset 0 0 0 1px var(--warning-border);
 }
 
 .badge.tone-neutral {
   background: var(--gray-100);
   color: var(--gray-700);
+  box-shadow: inset 0 0 0 1px var(--gray-200);
 }
 
 /* ───────────────────────── Empty / loading states ───────────────────────── */
@@ -823,23 +1210,35 @@ tr.unread td {
   flex-direction: column;
   align-items: center;
   gap: 0.35rem;
-  padding: 1.75rem 1rem;
+  padding: 2.25rem 1rem;
   text-align: center;
   color: var(--gray-500);
+  font-size: 0.9rem;
 }
 
 .empty .empty-icon {
-  width: 2.8rem;
-  height: 2.8rem;
+  width: 3rem;
+  height: 3rem;
+  margin-bottom: 0.35rem;
   border-radius: 50%;
-  background: var(--gray-100);
-  color: var(--gray-400);
+  background: var(--blue-50);
+  color: var(--blue-500);
   display: grid;
   place-items: center;
+  box-shadow: 0 0 0 6px var(--blue-25);
+}
+
+.empty .empty-mark {
+  display: block;
+  width: 3.25rem;
+  height: 3.25rem;
+  margin-bottom: 0.5rem;
+  color: var(--blue-200);
 }
 
 .empty strong {
-  color: var(--gray-700);
+  color: var(--gray-800);
+  font-weight: 600;
 }
 
 .loading {
@@ -847,17 +1246,18 @@ tr.unread td {
   align-items: center;
   justify-content: center;
   gap: 0.6rem;
-  padding: 1.5rem;
+  padding: 1.75rem;
   color: var(--gray-500);
+  font-size: 0.9rem;
 }
 
 .spinner {
-  width: 1.1rem;
-  height: 1.1rem;
+  width: 1.15rem;
+  height: 1.15rem;
   border-radius: 50%;
-  border: 2px solid var(--blue-200);
+  border: 2px solid var(--blue-100);
   border-top-color: var(--blue-600);
-  animation: spin 0.8s linear infinite;
+  animation: spin 0.75s linear infinite;
 }
 
 @keyframes spin {
@@ -884,39 +1284,52 @@ tr.unread td {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .spinner,
-  .skeleton {
-    animation: none;
-  }
-}
-
 /* ───────────────────────── Dialog ───────────────────────── */
 .dialog-backdrop {
   position: fixed;
   inset: 0;
-  background: rgb(15 28 46 / 45%);
+  background: rgb(16 24 40 / 45%);
+  backdrop-filter: blur(2px);
   display: grid;
   place-items: center;
   z-index: 100;
   padding: 1rem;
+  animation: fade-in 0.16s var(--ease);
 }
 
 .dialog {
   background: #fff;
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
-  width: min(100%, 27rem);
-  padding: 1.35rem 1.4rem;
+  width: min(100%, 28rem);
+  padding: 1.5rem;
+  animation: dialog-in 0.18s var(--ease);
 }
 
 .dialog h2 {
   margin-bottom: 0.4rem;
 }
 
+.dialog p {
+  color: var(--gray-600);
+}
+
 .dialog .actions {
   justify-content: flex-start;
-  margin-top: 1rem;
+  margin-top: 1.25rem;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
 }
 
 /* ───────────────────────── Charts ───────────────────────── */
@@ -933,11 +1346,11 @@ tr.unread td {
 
 .chart .bar,
 .bar-track .bar {
-  fill: var(--blue-500);
+  fill: var(--blue-600);
 }
 
 .chart .bar.alt {
-  fill: var(--blue-300);
+  fill: var(--blue-200);
 }
 
 .chart .axis {
@@ -961,21 +1374,21 @@ tr.unread td {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.6rem;
+  gap: 0.7rem;
 }
 
 .bar-row {
   display: grid;
   grid-template-columns: 7.5rem minmax(0, 1fr) 3rem;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.75rem;
   font-size: 0.88rem;
 }
 
 .bar-track {
   display: block;
   width: 100%;
-  height: 0.6rem;
+  height: 0.55rem;
   background: var(--gray-100);
   border-radius: 999px;
 }
@@ -997,8 +1410,13 @@ tr.unread td {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.6rem 1.15rem;
+  padding: 0.65rem 1.25rem;
   border-bottom: 1px solid var(--gray-100);
+  transition: background-color 0.12s var(--ease);
+}
+
+.list-plain li:hover {
+  background: var(--blue-25);
 }
 
 .list-plain li:last-child {
@@ -1006,12 +1424,67 @@ tr.unread td {
 }
 
 .more {
-  padding: 0.6rem 1.15rem;
+  padding: 0.65rem 1.25rem;
   border-top: 1px solid var(--gray-100);
 }
 
 .muted {
   color: var(--gray-500);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+/* A patient's balance at a glance: four amounts side by side (same values, easier to read) */
+.money-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.money-summary > div {
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--gray-25);
+}
+
+.money-summary dt {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--gray-500);
+}
+
+.money-summary dd {
+  margin: 0.15rem 0 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--gray-900);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.money-summary dd small {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--gray-500);
+}
+
+.money-summary > .is-due {
+  background: var(--warning-bg);
+  border-color: var(--warning-border);
+}
+
+.money-summary > .is-due dd {
+  color: var(--warning);
+}
+
+@media (max-width: 640px) {
+  .money-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .time-cell {
@@ -1032,85 +1505,29 @@ tr.unread td {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  padding: 0.5rem 0.9rem;
+  padding: 0.45rem 0.95rem;
   background: #fff;
   border: 1px solid var(--border);
   border-radius: 999px;
-  color: var(--blue-800);
+  color: var(--gray-700);
   font-weight: 600;
-  font-size: 0.88rem;
-  box-shadow: var(--shadow-sm);
+  font-size: 0.86rem;
+  box-shadow: var(--shadow-xs);
+  transition:
+    background-color 0.15s var(--ease),
+    border-color 0.15s var(--ease),
+    color 0.15s var(--ease);
+}
+
+.quick-links a .icon {
+  color: var(--blue-600);
 }
 
 .quick-links a:hover {
-  border-color: var(--blue-300);
+  border-color: var(--blue-200);
   background: var(--blue-50);
+  color: var(--blue-800);
   text-decoration: none;
-}
-
-/* ───────────────────────── Login ───────────────────────── */
-.login-page {
-  min-height: 100vh;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-}
-
-.login-hero {
-  background: linear-gradient(160deg, var(--blue-800), var(--blue-600));
-  color: #fff;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 1rem;
-  padding: 3rem;
-}
-
-.login-hero h1 {
-  color: #fff;
-  font-size: 2rem;
-  margin: 0;
-}
-
-.login-hero p {
-  color: var(--blue-100);
-  max-width: 28rem;
-  margin: 0;
-}
-
-.login-hero .brand-mark {
-  background: rgb(255 255 255 / 16%);
-  width: 3.2rem;
-  height: 3.2rem;
-}
-
-.login-panel {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2rem 1rem;
-}
-
-.login-panel form.card {
-  width: min(100%, 25rem);
-  box-shadow: var(--shadow);
-  padding: 1.6rem;
-}
-
-.demo-box {
-  border: 1px dashed var(--blue-300);
-  background: var(--blue-50);
-  border-radius: var(--radius);
-  padding: 0.7rem 0.85rem;
-  font-size: 0.85rem;
-}
-
-.demo-box .actions {
-  margin-top: 0.4rem;
-}
-
-.demo-box button {
-  min-height: 2rem;
-  padding: 0.25rem 0.7rem;
 }
 
 /* ───────────────────────── Public feedback / print ───────────────────────── */
@@ -1119,6 +1536,28 @@ tr.unread td {
   margin: 3rem auto;
   padding: 0 1rem;
   text-align: center;
+}
+
+.public-logo {
+  display: block;
+  width: min(100%, 15rem);
+  height: auto;
+  margin: 0 auto 1.5rem;
+  color: var(--brand);
+}
+
+.public-feedback .card {
+  margin-inline: auto;
+  text-align: start;
+}
+
+.public-note {
+  padding: 1.25rem;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  color: var(--gray-700);
 }
 
 .stars {
@@ -1151,12 +1590,21 @@ tr.unread td {
   padding: 2rem;
   background: #fff;
   border: 1px solid var(--border);
+  border-radius: var(--radius);
 }
 
 .print-sheet header {
   text-align: center;
   border-bottom: 2px solid var(--blue-600);
   margin-bottom: 1rem;
+}
+
+.print-logo {
+  display: block;
+  width: 12rem;
+  height: auto;
+  margin: 0 auto 0.5rem;
+  color: var(--brand);
 }
 
 .print-meta {
@@ -1185,6 +1633,13 @@ tr.unread td {
     border: 0;
     margin: 0;
   }
+
+  .print-logo,
+  .public-logo {
+    color: #296da5;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
 }
 
 /* ───────────────────────── Responsive ───────────────────────── */
@@ -1210,51 +1665,92 @@ tr.unread td {
     position: fixed;
     inset-block: 0;
     inset-inline-start: 0;
-    width: min(82vw, 18rem);
+    width: min(86vw, 18.5rem);
     transform: translateX(100%);
-    transition: transform 0.18s ease;
+    visibility: hidden;
+    transition:
+      transform 0.22s var(--ease),
+      visibility 0.22s;
     box-shadow: var(--shadow-lg);
+    z-index: 40;
   }
 
   .shell.nav-open .sidebar {
     transform: translateX(0);
+    visibility: visible;
   }
 
   .shell.nav-open .scrim {
     display: block;
     position: fixed;
     inset: 0;
-    background: rgb(15 28 46 / 40%);
-    z-index: 25;
+    border: 0;
+    border-radius: 0;
+    background: rgb(16 24 40 / 45%);
+    backdrop-filter: blur(1px);
+    z-index: 35;
+    animation: fade-in 0.2s var(--ease);
+  }
+
+  .sidebar-close {
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    min-height: 2.5rem;
+    min-width: 2.5rem;
+    padding: 0;
+    background: transparent;
+    color: var(--gray-500);
+    border: 1px solid var(--border);
+  }
+
+  .sidebar-close:hover:not(:disabled) {
+    background: var(--gray-50);
+    color: var(--gray-800);
+  }
+
+  .brand-logo {
+    height: 2.9rem;
+  }
+
+  .sidebar a {
+    min-height: 2.75rem;
   }
 
   .menu-toggle {
-    display: inline-flex;
+    display: inline-grid;
+    place-items: center;
   }
 
   .topbar {
-    padding: 0 1rem;
+    padding: 0 0.85rem;
+    gap: 0.6rem;
+  }
+
+  .topbar-mark {
+    display: block;
+    width: 1.75rem;
+    height: 1.75rem;
+    flex-shrink: 0;
+    color: var(--brand);
   }
 
   .content {
-    padding: 1.1rem 1rem 2.5rem;
+    padding: 1.15rem 1rem 2.5rem;
   }
 
-  .who-text span {
+  .who-text {
     display: none;
   }
 
-  .login-page {
-    grid-template-columns: minmax(0, 1fr);
+  .page-header {
+    margin-bottom: 1.15rem;
   }
 
-  .login-hero {
-    padding: 1.6rem 1.25rem;
+  .page-header h1 {
+    font-size: 1.3rem;
   }
 
-  .login-hero h1 {
-    font-size: 1.4rem;
-  }
 }
 
 @media (max-width: 640px) {
@@ -1276,5 +1772,6402 @@ tr.unread td {
   .bar-row {
     grid-template-columns: 5.5rem minmax(0, 1fr) 2.5rem;
   }
+
+  .section > header {
+    flex-wrap: wrap;
+    padding: 0.85rem 1rem;
+  }
+
+  .section .body-pad {
+    padding: 1rem;
+  }
+
+  .list-plain li {
+    padding-inline: 1rem;
+  }
+
+  .stat {
+    padding: 0.9rem 1rem;
+  }
+
+  .stat-value {
+    font-size: 1.4rem;
+  }
+
+  .card {
+    padding: 1.1rem 1rem;
+  }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+
+/* ===================== Doctor module (Owner decision 2026-10-31) ===================== */
+
+a.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.5rem 1rem;
+  min-height: 2.4rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: var(--blue-600);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+a.button:hover {
+  background: var(--blue-700);
+}
+
+a.button.secondary {
+  background: #fff;
+  color: var(--blue-700);
+  border-color: var(--blue-300);
+}
+
+a.button.secondary:hover {
+  background: var(--blue-50);
+}
+
+button.ghost {
+  background: transparent;
+  color: var(--gray-700);
+  border-color: transparent;
+}
+
+button.ghost:hover:not(:disabled) {
+  background: var(--gray-100);
+}
+
+.icon-button {
+  min-height: auto;
+  padding: 0.1rem 0.45rem;
+  background: transparent;
+  color: var(--gray-500);
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.icon-button:hover:not(:disabled) {
+  background: var(--gray-100);
+}
+
+.grow {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.grid.align-start {
+  align-items: start;
+}
+
+table.compact td,
+table.compact th {
+  padding-block: 0.5rem;
+}
+
+/* ---------- chips & segmented choices ---------- */
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.35rem;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--gray-200);
+  background: var(--gray-25);
+  color: var(--gray-700);
+  font-size: 0.82rem;
+  font-weight: 500;
+  min-height: auto;
+}
+
+button.chip {
+  cursor: pointer;
+  padding: 0.35rem 0.85rem;
+  font-size: 0.88rem;
+}
+
+button.chip:hover:not(:disabled) {
+  background: var(--blue-50);
+  border-color: var(--blue-200);
+}
+
+.chip.selected,
+button.chip.selected {
+  background: var(--blue-600);
+  border-color: var(--blue-600);
+  color: #fff;
+}
+
+.chip.strong {
+  background: var(--blue-50);
+  border-color: var(--blue-200);
+  color: var(--blue-800);
+  font-weight: 600;
+}
+
+.chip.info {
+  background: var(--warning-bg);
+  border-color: transparent;
+  color: var(--warning);
+}
+
+.segmented {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  border: 1px solid var(--blue-200);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: #fff;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.segmented.wrap {
+  flex-wrap: wrap;
+}
+
+.segmented button {
+  background: #fff;
+  color: var(--blue-800);
+  border: 0;
+  border-inline-end: 1px solid var(--blue-100);
+  border-radius: 0;
+  font-weight: 500;
+}
+
+.segmented button:last-child {
+  border-inline-end: 0;
+}
+
+.segmented button:hover:not(:disabled) {
+  background: var(--blue-50);
+}
+
+.segmented button.active {
+  background: var(--blue-600);
+  color: #fff;
+}
+
+/* ---------- live handoff ---------- */
+
+.live-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  color: var(--gray-500);
+  margin-inline-start: 0.75rem;
+}
+
+.live-dot::before {
+  content: "";
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--gray-300);
+}
+
+.live-dot.on {
+  color: var(--success);
+}
+
+.live-dot.on::before {
+  background: var(--success);
+  box-shadow: 0 0 0 3px var(--success-bg);
+}
+
+.arrival-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+
+.arrival-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+  padding: 0.9rem 1.1rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--blue-300);
+  background: linear-gradient(270deg, var(--blue-50), #fff);
+  box-shadow: var(--shadow);
+  animation: arrival-in 0.25s ease-out;
+}
+
+.arrival-icon {
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 50%;
+  background: var(--blue-600);
+  color: #fff;
+}
+
+.arrival-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.arrival-text strong {
+  font-size: 1.02rem;
+  color: var(--blue-900);
+}
+
+.arrival-text span {
+  color: var(--gray-500);
+  font-size: 0.86rem;
+}
+
+.toast-stack {
+  position: fixed;
+  inset-block-end: 1rem;
+  inset-inline-end: 1rem;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: min(92vw, 24rem);
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius);
+  background: var(--blue-900);
+  color: #fff;
+  box-shadow: var(--shadow-lg);
+  font-size: 0.9rem;
+  animation: arrival-in 0.25s ease-out;
+}
+
+.toast a {
+  color: var(--blue-200);
+  white-space: nowrap;
+}
+
+.toast .icon-button {
+  color: var(--blue-100);
+}
+
+@keyframes arrival-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+/* ---------- waiting patients ---------- */
+
+.waiting-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.waiting-card {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 0.8rem 1.15rem;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+
+.section .waiting-list {
+  gap: 0;
+}
+
+.section .waiting-card {
+  border: 0;
+  border-bottom: 1px solid var(--gray-100);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.section .waiting-card:last-child {
+  border-bottom: 0;
+}
+
+.waiting-order {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--blue-50);
+  color: var(--blue-700);
+  font-weight: 700;
+}
+
+.waiting-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.waiting-name {
+  font-weight: 700;
+  font-size: 1.02rem;
+}
+
+.waiting-reason {
+  margin-top: 0.15rem;
+  color: var(--gray-700);
+  font-size: 0.88rem;
+}
+
+.waiting-times {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  font-size: 0.86rem;
+  color: var(--gray-500);
+  min-width: 8.5rem;
+}
+
+.waiting-times strong {
+  color: var(--gray-900);
+}
+
+/* ---------- patient workspace ---------- */
+
+.patient-header,
+.visit-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 1.1rem 1.25rem;
+  margin-bottom: 0.9rem;
+  border: 1px solid var(--blue-100);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, var(--blue-50), #fff 70%);
+}
+
+.patient-header h1,
+.visit-header h1 {
+  margin: 0;
+  font-size: 1.4rem;
+}
+
+.patient-identity {
+  display: flex;
+  gap: 0.9rem;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.avatar.large {
+  width: 3.2rem;
+  height: 3.2rem;
+  font-size: 1.3rem;
+  flex: none;
+}
+
+.today-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+  font-size: 0.9rem;
+  color: var(--gray-700);
+}
+
+.today-context .badge {
+  margin-inline-start: 0.25rem;
+}
+
+.eyebrow {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--blue-700);
+}
+
+.alert-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  padding: 0.6rem 0.9rem;
+  margin-bottom: 1rem;
+  border-radius: var(--radius);
+  background: var(--danger-bg);
+  border: 1px solid #f6c7c2;
+  color: var(--danger);
+}
+
+.alert-strip.clear {
+  background: var(--success-bg);
+  border-color: #bfe5d3;
+  color: var(--success);
+}
+
+.alert-strip.neutral {
+  background: var(--gray-50);
+  border-color: var(--gray-200);
+  color: var(--gray-700);
+}
+
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 1rem;
+  overflow-x: auto;
+}
+
+.tab {
+  background: transparent;
+  color: var(--gray-500);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tab:hover:not(:disabled) {
+  background: var(--blue-50);
+  color: var(--blue-700);
+}
+
+.tab.active {
+  color: var(--blue-700);
+  border-bottom-color: var(--blue-600);
+}
+
+tr.row-alert th,
+tr.row-alert td {
+  background: var(--danger-bg);
+}
+
+.rx-card {
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius);
+  padding: 0.75rem 1rem;
+  background: #fff;
+}
+
+.section .stack {
+  padding: 0.85rem 1.15rem;
+}
+
+.rx-card header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.rx-card ul {
+  margin: 0.5rem 0 0;
+  padding-inline-start: 1.1rem;
+}
+
+.rx-card p {
+  margin: 0.4rem 0 0;
+}
+
+/* ---------- visit workspace ---------- */
+
+.visit-page .card,
+.visit-step .card {
+  width: 100%;
+}
+
+.stepper {
+  position: sticky;
+  top: calc(var(--topbar-height) + 0.25rem);
+  z-index: 5;
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  padding: 0.45rem;
+  margin-bottom: 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: rgb(255 255 255 / 94%);
+  box-shadow: var(--shadow-sm);
+}
+
+.stepper a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  color: var(--gray-700);
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.stepper a:hover {
+  background: var(--blue-50);
+  color: var(--blue-700);
+}
+
+.step-no {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--blue-100);
+  color: var(--blue-800);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.visit-step {
+  scroll-margin-top: calc(var(--topbar-height) + 4rem);
+  margin-bottom: 1.75rem;
+}
+
+.visit-step > h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.1rem;
+  margin: 0 0 0.75rem;
+}
+
+.card.treatment {
+  width: 100%;
+  border-inline-start: 4px solid var(--blue-500);
+}
+
+.treatment-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.treatment-head h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.card.treatment .subsection {
+  border-top: 1px dashed var(--gray-200);
+  padding-top: 0.6rem;
+}
+
+.card.treatment h4 {
+  margin: 0 0 0.4rem;
+  font-size: 0.92rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.internal-box {
+  background: var(--warning-bg);
+  border: 1px dashed #e8bf7a;
+  border-radius: var(--radius);
+  padding: 0.65rem 0.85rem;
+}
+
+.internal-box h4 {
+  margin: 0 0 0.4rem;
+}
+
+.card.treatment .internal-box {
+  border-top: 1px dashed #e8bf7a;
+}
+
+.installment-box {
+  background: var(--blue-50);
+  border-radius: var(--radius);
+  padding: 0.65rem 0.85rem;
+}
+
+.case-journey ol {
+  margin: 0;
+  padding-inline-start: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.case-journey li span:first-child {
+  font-weight: 600;
+  margin-inline-end: 0.4rem;
+}
+
+.case-journey li.current span:first-child {
+  color: var(--blue-700);
+}
+
+.total-preview {
+  align-self: center;
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.add-treatment {
+  border-color: var(--blue-200);
+}
+
+.procedure-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.group-card {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  justify-content: flex-start;
+  background: #fff;
+  color: var(--gray-900);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius);
+  padding: 0.65rem 0.8rem;
+  font-weight: 600;
+  min-height: 3rem;
+}
+
+.group-card:hover:not(:disabled) {
+  background: var(--blue-50);
+  border-color: var(--blue-300);
+}
+
+.group-card.selected {
+  background: var(--blue-600);
+  border-color: var(--blue-600);
+  color: #fff;
+}
+
+.treatment-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  margin-top: 0.9rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--blue-100);
+  border-radius: var(--radius);
+  background: var(--gray-25);
+}
+
+.treatment-form h3 {
+  margin: 0;
+  color: var(--blue-800);
+}
+
+/* Dental chart (Owner decisions 2026-11-01): realistic crowns set in the gums; the treatment decides the permanent (1–32) or the
+   baby (A–T) teeth. The dental convention (the patient's right on the viewer's left) is kept inside the RTL page. */
+.tooth-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.tooth-picker-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.dental-chart {
+  position: relative;
+  direction: ltr;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.9rem 6.5rem 0.6rem 1rem;
+  border: 1px solid var(--blue-100);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, var(--blue-25) 0%, var(--blue-50) 50%, var(--blue-25) 100%);
+  box-shadow: inset 0 1px 0 #fff, var(--shadow-sm);
+}
+
+.tooth-picker.pediatric .dental-chart {
+  border-color: #f2dccf;
+  background: linear-gradient(180deg, #fffdfb 0%, #fff4ee 50%, #fffdfb 100%);
+}
+
+.dental-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.jaw-labels {
+  position: absolute;
+  inset-block: 0;
+  right: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  padding-block: 2.4rem;
+}
+
+.jaw-labels span {
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--blue-100);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--gray-600);
+  font-size: 0.78rem;
+  white-space: nowrap;
+  box-shadow: var(--shadow-sm);
+}
+
+.dental-chart .gum {
+  stroke: #e3899a;
+  stroke-width: 1;
+  pointer-events: none;
+}
+
+.dental-chart .midline {
+  stroke: var(--blue-200);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+
+.tooth-shape {
+  cursor: pointer;
+  outline: none;
+}
+
+.tooth-hit {
+  fill: transparent;
+}
+
+.tooth-body {
+  stroke: #cbb896;
+  stroke-width: 1.1;
+  transition: stroke 0.12s ease, stroke-width 0.12s ease;
+}
+
+.tooth-round,
+.tooth-groove,
+.tooth-shine {
+  pointer-events: none;
+}
+
+.tooth-groove {
+  fill: none;
+  stroke: #e0d3bc;
+  stroke-width: 1.2;
+}
+
+.tooth-shine {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+
+.tooth-pill {
+  fill: #fff;
+  stroke: var(--blue-100);
+  stroke-width: 1;
+  transition: fill 0.12s ease;
+}
+
+.tooth-number {
+  fill: var(--gray-700);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.tooth-shape:hover .tooth-body {
+  stroke: var(--blue-400);
+  stroke-width: 2;
+}
+
+.tooth-shape:hover .tooth-pill {
+  fill: var(--blue-50);
+  stroke: var(--blue-300);
+}
+
+.tooth-shape:focus-visible .tooth-body {
+  stroke: var(--blue-600);
+  stroke-width: 2.4;
+  stroke-dasharray: 3 2;
+}
+
+.tooth-shape.selected .tooth-body {
+  stroke: var(--blue-600);
+  stroke-width: 2.6;
+}
+
+.tooth-shape.selected .tooth-round {
+  opacity: 0.35;
+}
+
+.tooth-shape.selected .tooth-pill {
+  fill: var(--blue-600);
+  stroke: var(--blue-600);
+}
+
+.tooth-shape.selected .tooth-number {
+  fill: #fff;
+}
+
+.tooth-legend {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  font-size: 0.75rem;
+  color: var(--gray-400);
+}
+
+.tooth-selection,
+.area-picker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.tooth-selection {
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--blue-100);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.tooth-selection-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--blue-900);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.tooth-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tooth-chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.15rem 0.65rem 0.15rem 0.25rem;
+  border: 1px solid var(--blue-200);
+  border-radius: 999px;
+  background: var(--blue-50);
+  color: var(--blue-800);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.tooth-chips .icon-button {
+  width: 1.4rem;
+  height: 1.4rem;
+  min-height: 0;
+  padding: 0;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.step-placeholder {
+  margin: 0;
+  padding: 1.25rem;
+  border: 1px dashed var(--blue-200);
+  border-radius: var(--radius);
+  background: var(--blue-50);
+  color: var(--blue-800);
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  .jaw-labels {
+    display: none;
+  }
+
+  .dental-chart {
+    padding-right: 1rem;
+  }
+}
+
+.next-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 0.85rem;
+}
+
+.rx-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.visit-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.summary-table tfoot th {
+  background: var(--blue-50);
+  color: var(--blue-900);
+  font-size: 1rem;
+}
+
+.summary-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.summary-facts div {
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius);
+  background: var(--gray-25);
+}
+
+.summary-facts dt {
+  font-size: 0.8rem;
+  color: var(--gray-500);
+  font-weight: 600;
+}
+
+.summary-facts dd {
+  margin: 0.2rem 0 0;
+}
+
+.finalize-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--gray-100);
+}
+
+/* ---------- schedules ---------- */
+
+.week-hours {
+  list-style: none;
+  margin: 0;
+  padding: 0.75rem 1.15rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.5rem;
+}
+
+.week-hours li {
+  display: flex;
+  flex-direction: column;
+  padding: 0.5rem 0.7rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--gray-200);
+}
+
+.week-hours li.on {
+  background: var(--blue-50);
+  border-color: var(--blue-200);
+}
+
+.week-hours li.off span {
+  color: var(--gray-400);
+}
+
+.week-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.week-nav input[type="date"] {
+  width: auto;
+}
+
+.week-days {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
+  gap: 0.75rem;
+}
+
+.day-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #fff;
+  padding: 0.75rem 0.9rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.day-card.today {
+  border-color: var(--blue-400);
+  box-shadow: 0 0 0 2px var(--blue-100);
+}
+
+.day-card header {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.4rem;
+}
+
+.day-card p {
+  margin: 0;
+}
+
+.day-appointments {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.day-appointments li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0;
+  border-top: 1px solid var(--gray-100);
+}
+
+.reschedule {
+  width: 100%;
+}
+
+.hours-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.hours-day {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.45rem 0.6rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--gray-100);
+}
+
+.hours-day.on {
+  background: var(--blue-50);
+  border-color: var(--blue-100);
+}
+
+.hours-day .checkbox {
+  min-width: 7rem;
+  font-weight: 600;
+}
+
+.hours-ranges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.hours-range {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.hours-range input[type="time"] {
+  width: auto;
+}
+
+.schedule-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.5rem 0;
+}
+
+.schedule-editor h3 {
+  margin: 0;
+}
+
+tr.expanded-row > td {
+  background: var(--gray-25);
+}
+
+details.plan {
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius);
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 0.6rem;
+}
+
+details.plan summary {
+  cursor: pointer;
+}
+
+@media (max-width: 900px) {
+  .summary-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stepper {
+    position: static;
+  }
+}
+
+@media (max-width: 640px) {
+  .waiting-card {
+    align-items: stretch;
+  }
+
+  .waiting-card > button,
+  .waiting-card > .actions {
+    width: 100%;
+  }
+
+  .procedure-groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .patient-header,
+  .visit-header {
+    padding: 0.9rem;
+  }
+
+  .week-days {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.time-ranges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.6rem;
+}
+
+.time-range {
+  display: inline-block;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A selected choice keeps its selected look under the pointer. */
+.segmented button.active:hover:not(:disabled),
+.group-card.selected:hover:not(:disabled),
+button.chip.selected:hover:not(:disabled) {
+  background: var(--blue-700);
+  border-color: var(--blue-700);
+  color: #fff;
+}
+
+/* ===================== Doctor module polish (Owner decision 2026-11-01) ===================== */
+
+/* Guided treatment steps */
+.guided {
+  display: flex;
+  flex-direction: column;
+}
+
+.guided-step {
+  padding: 1rem 1.15rem 1.1rem;
+  border-bottom: 1px solid var(--gray-100);
+  scroll-margin-top: calc(var(--topbar-height) + 4rem);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.guided-step:last-child {
+  border-bottom: 0;
+}
+
+.guided-step > h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 1rem;
+  color: var(--gray-900);
+}
+
+.guided-step.muted-step > h3 {
+  color: var(--gray-400);
+}
+
+.guided-step.muted-step .step-no {
+  background: var(--gray-100);
+  color: var(--gray-400);
+}
+
+.step-title-value {
+  color: var(--blue-700);
+  font-weight: 600;
+}
+
+.count-pill {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.6rem;
+  height: 1.6rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--blue-600);
+  color: #fff;
+  font-size: 0.8rem;
+}
+
+.add-treatment {
+  overflow: hidden;
+}
+
+.add-treatment > header {
+  background: linear-gradient(180deg, var(--blue-50), #fff);
+}
+
+.visit-step {
+  background: transparent;
+}
+
+.visit-step > .card,
+.visit-step .card.treatment {
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+
+.visit-header {
+  box-shadow: var(--shadow-sm);
+}
+
+/* Doctor patients page */
+.search-bar {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1.1rem;
+  padding: 0.6rem;
+  border: 1px solid var(--blue-100);
+  border-radius: var(--radius-lg);
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+}
+
+.search-bar input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border-color: transparent;
+  background: var(--blue-50);
+  font-size: 1rem;
+}
+
+.patient-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.patient-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 0.8rem 1.15rem;
+  border-bottom: 1px solid var(--gray-100);
+}
+
+.patient-row:last-child {
+  border-bottom: 0;
+}
+
+.patient-row:hover {
+  background: var(--gray-25);
+}
+
+.patient-row-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 13rem;
+  min-width: 0;
+}
+
+.patient-row-main strong {
+  font-size: 1rem;
+}
+
+.patient-row-last {
+  display: flex;
+  flex-direction: column;
+  flex: 2 1 18rem;
+  min-width: 0;
+  font-size: 0.9rem;
+}
+
+.load-more {
+  display: flex;
+  justify-content: center;
+  padding: 0.9rem;
+  border-top: 1px solid var(--gray-100);
+}
+
+/* «روشتة العلاج»: one compact row per medicine (Owner decision 2026-11-01) */
+.rx-builder {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.rx-added {
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--blue-100);
+  border-radius: var(--radius);
+  background: var(--blue-50);
+}
+
+.rx-added h4 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.45rem;
+  font-size: 0.95rem;
+  color: var(--blue-900);
+}
+
+.rx-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rx-lines li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--blue-100);
+  border-radius: var(--radius-sm);
+  background: #fff;
+}
+
+.rx-lines strong {
+  color: var(--blue-900);
+}
+
+.rx-cells {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  color: var(--gray-600);
+  font-size: 0.88rem;
+}
+
+.rx-cells span + span::before {
+  content: '|';
+  margin-inline-end: 0.35rem;
+  color: var(--gray-300);
+}
+
+.rx-lines .link {
+  margin-inline-start: auto;
+}
+
+.rx-row {
+  display: grid;
+  grid-template-columns: 1.35fr 1.3fr 1.2fr 1fr 0.85fr 0.95fr 1.3fr auto;
+  align-items: end;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--blue-200);
+  border-radius: var(--radius);
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+}
+
+.rx-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.rx-field span {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--gray-600);
+}
+
+.rx-field select,
+.rx-field input {
+  width: 100%;
+  min-width: 0;
+  height: 2.5rem;
+  padding-block: 0;
+  font-size: 0.92rem;
+}
+
+.rx-add {
+  height: 2.5rem;
+  padding-inline: 1.1rem;
+  white-space: nowrap;
+}
+
+.rx-fallback {
+  align-self: flex-start;
+  font-size: 0.88rem;
+}
+
+@media (max-width: 1100px) {
+  .rx-row,
+  .rx-new .rx-row {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .search-bar {
+    flex-wrap: wrap;
+  }
+
+  .search-bar input {
+    flex-basis: 100%;
+  }
+
+  .patient-row > a.button {
+    width: 100%;
+  }
+
+  .rx-row,
+  .rx-new .rx-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rx-add {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Treatment types as illustrated cards (Owner decision 2026-11-01): each group has its own drawing; the chosen one is unmistakable. */
+.add-treatment .procedure-groups {
+  grid-template-columns: repeat(auto-fill, minmax(7.4rem, 1fr));
+  gap: 0.6rem;
+  margin-bottom: 0;
+}
+
+.add-treatment .group-card {
+  position: relative;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 7.4rem;
+  padding: 0.75rem 0.5rem 0.7rem;
+  border: 1px solid var(--blue-100);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, #fff 0%, var(--blue-25) 100%);
+  box-shadow: var(--shadow-sm);
+  color: var(--gray-900);
+  font-size: 0.95rem;
+  text-align: center;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease, transform 0.12s ease;
+}
+
+.add-treatment .group-card .treatment-art {
+  width: 3.5rem;
+  height: 3.5rem;
+  padding: 0.3rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 40%, #fff 0%, var(--blue-50) 72%);
+}
+
+.add-treatment .group-card:hover:not(:disabled) {
+  border-color: var(--blue-300);
+  background: linear-gradient(180deg, #fff 0%, var(--blue-50) 100%);
+  color: var(--gray-900);
+  box-shadow: var(--shadow);
+  transform: translateY(-1px);
+}
+
+.add-treatment .group-card.selected,
+.add-treatment .group-card.selected:hover:not(:disabled) {
+  border-color: var(--blue-600);
+  background: var(--blue-50);
+  color: var(--blue-900);
+  box-shadow: 0 0 0 3px var(--blue-100), var(--shadow);
+}
+
+.group-check {
+  position: absolute;
+  top: 0.45rem;
+  inset-inline-end: 0.45rem;
+  display: grid;
+  place-items: center;
+  width: 1.3rem;
+  height: 1.3rem;
+  border-radius: 50%;
+  background: var(--blue-600);
+  color: #fff;
+}
+
+.subtype-picker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--radius);
+  background: var(--blue-50);
+}
+
+/* The visit's step progression and section headers */
+.visit-page .stepper {
+  gap: 0.25rem;
+  padding: 0.4rem;
+  border-color: var(--blue-100);
+  border-radius: var(--radius-lg);
+}
+
+.visit-page .stepper a {
+  flex: 1 1 auto;
+  justify-content: center;
+  padding: 0.45rem 0.7rem;
+  border-radius: var(--radius);
+  color: var(--gray-600);
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.visit-page .stepper a.active {
+  background: var(--blue-600);
+  color: #fff;
+  box-shadow: 0 4px 12px rgb(27 100 201 / 25%);
+}
+
+.visit-page .stepper a.active .step-no {
+  background: #fff;
+  color: var(--blue-700);
+}
+
+.visit-step > h2 {
+  font-size: 1.2rem;
+  color: var(--blue-900);
+}
+
+.visit-step > h2 .step-no,
+.guided-step > h3 .step-no {
+  width: 1.8rem;
+  height: 1.8rem;
+  background: var(--blue-600);
+  color: #fff;
+  font-size: 0.88rem;
+}
+
+.guided-step > h3 {
+  font-size: 1.05rem;
+}
+
+/* «إضافة علاج غير موجود»: a clinic medicine, saved once */
+.rx-new {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.8rem;
+  border: 1px dashed var(--blue-300);
+  border-radius: var(--radius);
+  background: var(--blue-50);
+}
+
+.rx-new h4 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--blue-900);
+}
+
+.rx-new h4 .hint {
+  font-weight: 400;
+}
+
+.rx-new .rx-row {
+  grid-template-columns: 1.3fr 1.5fr 0.9fr 1fr auto;
+  box-shadow: none;
+}
+
+.rx-new > .link {
+  align-self: flex-start;
+}
+
+.rx-index {
+  display: inline-grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  background: var(--blue-100);
+  color: var(--blue-800);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+@media (max-width: 640px) {
+  .add-treatment .procedure-groups {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .add-treatment .group-card {
+    min-height: 6.4rem;
+    font-size: 0.85rem;
+  }
+
+  .add-treatment .group-card .treatment-art {
+    width: 2.8rem;
+    height: 2.8rem;
+  }
+
+  .visit-page .stepper {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .visit-page .stepper a {
+    flex: 0 0 auto;
+  }
+}
+
+/* Procedure-specific amounts (lab cost, installment months) side by side, at a readable width */
+.detail-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.detail-inline .field {
+  flex: 0 1 15rem;
+}
+
+/* Arabic legends inside the left-to-right dental chart keep their own reading order */
+.tooth-legend span {
+  direction: rtl;
+  unicode-bidi: isolate;
+}
+
+@media (max-width: 1100px) {
+  .rx-new .rx-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rx-new .rx-add {
+    grid-column: 1 / -1;
+  }
+}
+
+/* On a phone the chart keeps finger-sized teeth and scrolls inside its own frame (never the page). */
+@media (max-width: 640px) {
+  .dental-chart {
+    align-items: stretch;
+    overflow-x: auto;
+  }
+
+  .dental-chart svg {
+    min-width: 34rem;
+  }
+
+  .tooth-picker.pediatric .dental-chart svg {
+    min-width: 26rem;
+  }
+}
+
+/* «قياسات القنوات» (Owner decision 2026-11-01): numbered canals, one working length each — a compact clinical input */
+.canals {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--blue-100);
+  border-radius: var(--radius);
+  background: var(--blue-50);
+}
+
+.canals > header {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.canals > header h4 {
+  margin: 0;
+  color: var(--blue-900);
+}
+
+.canal-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.canal-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--blue-100);
+  border-radius: var(--radius-sm);
+  background: #fff;
+}
+
+.canal-name {
+  min-width: 3.6rem;
+  color: var(--blue-900);
+  font-weight: 700;
+}
+
+.canal-length {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: 1 1 auto;
+}
+
+.canal-length input {
+  width: 5.5rem;
+  min-width: 0;
+  height: 2.2rem;
+  padding-block: 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.canal-length .unit,
+.canal-saved {
+  color: var(--gray-500);
+  font-size: 0.82rem;
+}
+
+.canal-value {
+  flex: 1 1 auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.canal-list .icon-button {
+  width: 1.7rem;
+  height: 1.7rem;
+  min-height: 0;
+  padding: 0;
+}
+
+.canal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* Treatment details are prepared before «إضافة العلاج إلى الزيارة» (Owner decision 2026-11-01) */
+.detail-where {
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  background: var(--blue-50);
+  color: var(--blue-800);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.add-treatment .canals {
+  margin-top: 0;
+}
+
+/* «أطفال» procedures in English (Owner decision 2026-11-01): full names, never truncated, wrapping on small screens */
+.subtype-picker .chips {
+  flex: 1 1 auto;
+}
+
+.subtype-picker .chip {
+  white-space: nowrap;
+  padding-inline: 0.95rem;
+}
+
+/* Sales / Reception «المرضى» (Owner decision 2026-11-01): recent patients with operational columns */
+.sales-row .patient-row-main {
+  flex: 1 1 12rem;
+}
+
+.patient-row-contact {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 10rem;
+  min-width: 0;
+  font-size: 0.9rem;
+}
+
+.sales-row .patient-row-last {
+  flex: 2 1 17rem;
+  gap: 0.15rem;
+}
+
+.patient-row-money {
+  flex: 0 0 auto;
+}
+
+a.button.ghost {
+  background: transparent;
+  color: var(--gray-700);
+  border-color: transparent;
+}
+
+a.button.ghost:hover {
+  background: var(--gray-100);
+}
+
+/* Walk-In registration: grouped sections, two columns on a wide screen, the message next to its field */
+.register-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 56rem;
+}
+
+.form-section {
+  padding: 1rem 1.15rem 1.15rem;
+  border: 1px solid var(--blue-100);
+  border-radius: var(--radius-lg);
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+}
+
+.form-section > h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0 0 0.85rem;
+  font-size: 1.02rem;
+  color: var(--blue-900);
+}
+
+.form-section > h2 svg {
+  color: var(--blue-600);
+}
+
+.form-section.muted-section {
+  background: var(--blue-50);
+  box-shadow: none;
+}
+
+.form-section.muted-section .hint {
+  margin: 0;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem 1.1rem;
+  align-items: start;
+}
+
+.form-grid .wide {
+  grid-column: 1 / -1;
+}
+
+.register-form .field input,
+.register-form .field textarea {
+  width: 100%;
+}
+
+.register-form .required {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.register-form .optional {
+  color: var(--gray-400);
+  font-weight: 400;
+}
+
+.register-form .field.invalid input,
+.register-form .field.invalid textarea {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 2px rgb(220 38 38 / 12%);
+}
+
+.field-shortcut {
+  align-self: flex-start;
+  font-size: 0.82rem;
+}
+
+.duplicate-note {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid #f0d6a8;
+  border-radius: var(--radius);
+  background: var(--warning-bg);
+  font-size: 0.9rem;
+}
+
+.form-actions {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.form-actions button[type='submit'] {
+  min-width: 9rem;
+}
+
+@media (max-width: 640px) {
+  .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .form-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .patient-row-contact,
+  .sales-row .patient-row-last {
+    flex-basis: 100%;
+  }
+}
+
+/* «تسجيل مصروف تشغيلي» (Owner decision 2026-11-01): a compact card, two columns on a wide screen */
+.register-form.expense-form {
+  max-width: 44rem;
+}
+
+.expense-form .form-grid > .field:nth-child(n + 3) {
+  grid-column: 1 / -1;
+}
+
+.register-form .invalid-input {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 2px rgb(220 38 38 / 12%);
+}
+
+.register-form select {
+  width: 100%;
+}
+
+/* Shared form layout: a form grid inside any card, the filters of a list in its section header */
+.card:has(> .form-grid) {
+  width: min(100%, 60rem);
+}
+
+.card > .form-grid .field :is(input:not([type='checkbox']):not([type='radio']), select, textarea) {
+  width: 100%;
+}
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.6rem;
+}
+
+.filter-bar .field {
+  font-size: 0.78rem;
+  gap: 0.2rem;
+}
+
+.filter-bar :is(input, select) {
+  min-height: 2.25rem;
+  padding-block: 0.25rem;
+  font-size: 0.88rem;
+}
+
+.slots-hint {
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--radius);
+  background: var(--blue-50);
+  border: 1px solid var(--blue-100);
+}
+
+.slots-hint .hint {
+  margin: 0;
+  color: var(--blue-900);
+}
+
+.form-actions .hint {
+  margin: 0;
+}
+
+.appointments-table td {
+  vertical-align: top;
+}
+
+.appointments-table td.actions {
+  min-width: 13rem;
+}
+
+/* Users: each account action keeps its input next to its button */
+.user-actions {
+  min-width: 30rem;
+}
+
+.action-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.action-pair :is(input, select) {
+  width: 11rem;
+}
+
+/* Manager finance: dense ledgers read one line per row and scroll sideways inside their card */
+.finance-page table td {
+  white-space: nowrap;
+}
+
+/* ───────────────────────── Login (owner decision 2026-11-03) ─────────────────────────
+   One login card beside the clinic's brand panel. The card is first in the document: on a wide screen it sits on the left
+   (grid column 2 in RTL) and the brand panel on the right; on a phone the card comes first and the brand follows, simplified. */
+.login-page {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  background: #fff;
+}
+
+.login-panel {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem 1.5rem;
+  background:
+    radial-gradient(36rem 26rem at 15% 0%, rgb(41 109 165 / 6%), transparent 65%),
+    linear-gradient(180deg, #fbfcfe 0%, #f3f6fa 100%);
+}
+
+.login-card {
+  width: min(100%, 29rem);
+  margin: 0;
+  gap: 1.15rem;
+  padding: 2.6rem 2.4rem 2.2rem;
+  border-radius: 24px;
+  border-color: rgb(16 24 40 / 6%);
+  box-shadow:
+    0 32px 64px -24px rgb(20 57 87 / 24%),
+    0 12px 24px -12px rgb(20 57 87 / 10%);
+  animation: rise-in 0.35s var(--ease);
+}
+
+.login-card-head {
+  text-align: center;
+  margin-bottom: 0.35rem;
+}
+
+.login-card-head h1 {
+  margin: 0 0 0.4rem;
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: var(--blue-950);
+}
+
+.login-intro {
+  margin: 0;
+  color: var(--gray-500);
+  font-size: 0.93rem;
+}
+
+.login-card .field {
+  gap: 0.45rem;
+}
+
+.login-card .field > span:first-child {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--gray-700);
+}
+
+.login-card .error {
+  border-radius: 14px;
+  font-size: 0.9rem;
+}
+
+/* An input with its icon at the start (the right): the value itself stays left-to-right */
+.input-icon {
+  position: relative;
+  display: block;
+}
+
+.input-icon > .icon {
+  position: absolute;
+  top: 50%;
+  right: 0.95rem;
+  transform: translateY(-50%);
+  color: var(--gray-400);
+  pointer-events: none;
+  transition: color 0.15s var(--ease);
+}
+
+.input-icon > input {
+  width: 100%;
+  min-height: 3.15rem;
+  padding: 0.6rem 2.95rem 0.6rem 1rem;
+  border-radius: 12px;
+  font-size: 1rem;
+}
+
+.input-icon > input:focus {
+  background: var(--blue-25);
+}
+
+.input-icon:focus-within > .icon {
+  color: var(--blue-600);
+}
+
+.login-card button[type='submit'] {
+  align-self: stretch;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: 3.2rem;
+  margin-top: 0.4rem;
+  border-radius: 12px;
+  font-size: 1.05rem;
+  background: linear-gradient(180deg, var(--blue-600), var(--blue-700));
+  box-shadow:
+    0 12px 22px -12px rgb(41 109 165 / 75%),
+    inset 0 1px 0 rgb(255 255 255 / 16%);
+}
+
+.login-card button[type='submit']:hover:not(:disabled) {
+  background: linear-gradient(180deg, var(--blue-700), var(--blue-800));
+}
+
+.login-card button[type='submit']:disabled {
+  background: linear-gradient(180deg, var(--blue-600), var(--blue-700));
+  color: #fff;
+  opacity: 0.85;
+  cursor: progress;
+}
+
+.login-card button[type='submit'] .spinner {
+  border-color: rgb(255 255 255 / 35%);
+  border-top-color: #fff;
+}
+
+.login-help {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 0.45rem;
+  margin: 0.3rem 0 0;
+  color: var(--gray-500);
+  font-size: 0.86rem;
+  line-height: 1.7;
+  text-align: center;
+}
+
+.login-help > .icon {
+  margin-top: 0.2rem;
+  color: var(--blue-600);
+}
+
+.login-help strong {
+  color: var(--blue-700);
+  font-weight: 600;
+}
+
+/* The brand panel: the logo, the clinic's name and one line, over quiet dental art */
+.login-brand {
+  grid-column: 1;
+  grid-row: 1;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem 2.5rem 6rem;
+  background:
+    radial-gradient(34rem 24rem at 50% 42%, rgb(255 255 255 / 80%), transparent 70%),
+    linear-gradient(160deg, #edf4fb 0%, #dbe9f6 48%, #c5dcf0 100%);
+}
+
+.login-brand-body {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(100%, 32rem);
+  text-align: center;
+  animation: fade-in 0.5s var(--ease);
+}
+
+.login-logo {
+  display: block;
+  width: min(86%, 29rem);
+  height: auto;
+  color: var(--brand);
+  filter: drop-shadow(0 10px 18px rgb(41 109 165 / 12%));
+}
+
+.login-brand-name {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  margin: 2.25rem 0 0;
+  color: var(--blue-950);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.login-brand-name::before,
+.login-brand-name::after {
+  content: '';
+  flex: 1 1 auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--blue-300));
+}
+
+.login-brand-name::after {
+  background: linear-gradient(90deg, var(--blue-300), transparent);
+}
+
+.login-brand-line {
+  margin: 0.85rem 0 0;
+  color: var(--gray-600);
+  font-size: 1.08rem;
+}
+
+.login-art-outline,
+.login-art-waves,
+.login-art-figure {
+  position: absolute;
+  pointer-events: none;
+}
+
+.login-art-outline {
+  top: -3.5rem;
+  right: -4.5rem;
+  width: 25rem;
+  height: auto;
+  opacity: 0.55;
+  transform: rotate(-10deg);
+}
+
+.login-art-waves {
+  inset-inline: 0;
+  bottom: 0;
+  width: 100%;
+  height: 15rem;
+}
+
+.login-art-figure {
+  right: 1.25rem;
+  bottom: 0.75rem;
+  width: min(44%, 22rem);
+  height: auto;
+  opacity: 0.95;
+}
+
+/* Tablet: the brand panel stays but lighter — no illustration, a smaller logo */
+@media (max-width: 1100px) {
+  .login-page {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  }
+
+  .login-brand {
+    padding: 2.5rem 1.75rem 5rem;
+  }
+
+  .login-art-figure {
+    display: none;
+  }
+
+  .login-art-outline {
+    width: 18rem;
+  }
+
+  .login-logo {
+    width: min(92%, 21rem);
+  }
+
+  .login-brand-name {
+    margin-top: 1.6rem;
+    font-size: 1.5rem;
+    gap: 0.7rem;
+  }
+
+  .login-brand-line {
+    font-size: 0.98rem;
+  }
+}
+
+/* Phone: the login card first, the brand below it in a simple block */
+@media (max-width: 760px) {
+  .login-page {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .login-panel {
+    grid-column: 1;
+    grid-row: 1;
+    padding: 1.75rem 1rem 1.25rem;
+  }
+
+  .login-card {
+    padding: 1.9rem 1.25rem 1.6rem;
+    border-radius: 20px;
+    box-shadow: 0 18px 36px -20px rgb(20 57 87 / 25%);
+  }
+
+  .login-card-head h1 {
+    font-size: 1.5rem;
+  }
+
+  .login-brand {
+    grid-column: 1;
+    grid-row: 2;
+    padding: 2rem 1rem 3.5rem;
+  }
+
+  .login-art-outline {
+    display: none;
+  }
+
+  .login-art-waves {
+    height: 6rem;
+  }
+
+  .login-logo {
+    width: min(72%, 15rem);
+  }
+
+  .login-brand-name {
+    margin-top: 1.1rem;
+    font-size: 1.3rem;
+    gap: 0.6rem;
+  }
+
+  .login-brand-line {
+    margin-top: 0.4rem;
+    font-size: 0.92rem;
+  }
+}
+
+/* A section's own figures in its header (e.g. the remaining-balance sections: patients and total) */
+.section-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.section-summary > div {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  background: var(--blue-50);
+  border: 1px solid var(--blue-100);
+}
+
+.section-summary dt {
+  font-size: 0.78rem;
+  color: var(--gray-500);
+}
+
+.section-summary dd {
+  margin: 0;
+  font-weight: 700;
+  color: var(--blue-900);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.section-summary dd small {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--gray-500);
+}
+
+/* «التقييمات» (owner decision 2026-11-03): patients without recorded feedback, then the recorded feedback */
+.feedback-saved {
+  margin-bottom: 1rem;
+}
+
+.feedback-patients li {
+  flex-wrap: wrap;
+}
+
+.feedback-who {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.feedback-who .hint {
+  font-size: 0.8rem;
+}
+
+.feedback-doctor {
+  color: var(--blue-800);
+  font-weight: 500;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+/* The Sales home's «مرضى بدون تقييم مسجل» (Owner decision 2026-11-15): «إضافة تقييم» at the end of each row */
+.home-feedback-end {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.75rem;
+  min-width: 0;
+}
+
+button.home-feedback-add {
+  padding: 0.3rem 0.75rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.home-feedback-saved {
+  margin: 0.75rem 1.25rem 0;
+}
+
+.feedback-entries {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.feedback-entries li + li {
+  border-top: 1px solid var(--gray-100);
+}
+
+button.feedback-entry {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.35rem;
+  width: 100%;
+  min-height: 0;
+  padding: 0.85rem 1.25rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: 400;
+  text-align: start;
+}
+
+button.feedback-entry:hover:not(:disabled) {
+  background: var(--blue-25);
+}
+
+.feedback-entry-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.85rem;
+}
+
+.feedback-entry-head .hint {
+  margin-inline-start: auto;
+  font-size: 0.8rem;
+}
+
+.feedback-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  color: var(--gray-700);
+  line-height: 1.7;
+}
+
+.feedback-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  width: min(100%, 32rem);
+}
+
+.feedback-dialog h2 {
+  margin: 0;
+}
+
+.feedback-dialog .field :is(select, textarea) {
+  width: 100%;
+}
+
+.feedback-dialog .actions {
+  margin-top: 0.25rem;
+}
+
+.feedback-picked {
+  padding: 0.6rem 0.8rem;
+  border-radius: 10px;
+  background: var(--blue-50);
+  border: 1px solid var(--blue-100);
+}
+
+.feedback-read {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.feedback-read > div {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.feedback-read dt {
+  min-width: 6.5rem;
+  color: var(--gray-500);
+  font-size: 0.86rem;
+}
+
+.feedback-read dd {
+  margin: 0;
+  font-weight: 500;
+}
+
+.feedback-quote {
+  margin: 0;
+  padding: 0.9rem 1rem;
+  border-inline-start: 3px solid var(--blue-300);
+  border-radius: 10px;
+  background: var(--gray-25);
+  color: var(--gray-800);
+  line-height: 1.8;
+}
+
+/* ───────────────────────── Moderator intake (Owner decision 2026-11-03) ───────────────────────── */
+.intake-heading {
+  margin: 0.25rem 0 0.75rem;
+  font-size: 1.05rem;
+  color: var(--gray-700);
+}
+
+.intake-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  max-width: 52rem;
+}
+
+.intake-action {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.35rem 1.25rem;
+  border: 1px solid var(--blue-100);
+  border-radius: var(--radius-lg);
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+  color: var(--gray-800);
+  transition:
+    border-color 0.15s var(--ease),
+    box-shadow 0.15s var(--ease),
+    transform 0.15s var(--ease);
+}
+
+.intake-action:hover {
+  border-color: var(--blue-300);
+  box-shadow: var(--shadow);
+  text-decoration: none;
+  transform: translateY(-1px);
+}
+
+.intake-action:focus-visible {
+  outline: 3px solid var(--blue-300);
+  outline-offset: 2px;
+}
+
+.intake-action-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: 14px;
+  background: var(--blue-50);
+  color: var(--blue-600);
+}
+
+.intake-action-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.intake-action-text strong {
+  font-size: 1.12rem;
+  color: var(--blue-900);
+}
+
+.intake-action-text span {
+  color: var(--gray-500);
+  font-size: 0.9rem;
+}
+
+.intake-form {
+  max-width: 36rem;
+}
+
+.intake-fields {
+  display: grid;
+  gap: 1rem;
+}
+
+.intake-form .field input,
+.intake-form .field select {
+  width: 100%;
+  min-height: 2.9rem;
+  font-size: 1.02rem;
+}
+
+.intake-form .field.invalid select {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 2px rgb(220 38 38 / 12%);
+}
+
+.intake-form .intake-sales {
+  font-weight: 600;
+}
+
+.intake-duplicate .checkbox {
+  flex-basis: 100%;
+  font-weight: 600;
+}
+
+.intake-form .form-actions button[type='submit'] {
+  min-height: 2.9rem;
+  min-width: 11rem;
+  font-size: 1.02rem;
+}
+
+@media (max-width: 640px) {
+  .intake-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .intake-action {
+    padding: 1.1rem 1rem;
+  }
+}
+
+/* Registration endings (Owner correction 2026-11-05): «حفظ وحجز موعد» strong, «حفظ المريض فقط» secondary, «إلغاء» quiet */
+.register-actions {
+  flex-wrap: wrap;
+}
+
+.register-actions-hint {
+  margin: -0.35rem 0 0;
+}
+
+.handoff-note {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+  justify-content: space-between;
+  margin-bottom: 0.9rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--blue-100);
+  border-radius: var(--radius);
+  background: var(--blue-50);
+  color: var(--blue-900);
+  font-size: 0.92rem;
+}
+
+@media (max-width: 640px) {
+  .form-actions.register-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+/* ───────────────────────── Appointment booking and schedule (Owner decision 2026-11-05, UI only) ───────────────────────── */
+.booking-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+
+.booking-head h2 {
+  margin: 0;
+}
+
+.booking-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 12px;
+  background: var(--blue-50);
+  color: var(--blue-600);
+}
+
+.booking-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.95rem 1.25rem;
+  align-items: start;
+}
+
+.booking-grid .wide {
+  grid-column: 1 / -1;
+}
+
+.booking-grid .field :is(input:not([type='checkbox']):not([type='radio']), select, textarea) {
+  width: 100%;
+  min-height: 2.75rem;
+}
+
+.booking-grid .field .date-native {
+  width: 1px;
+  min-height: 0;
+}
+
+.date-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.date-chips {
+  display: flex;
+  gap: 0.45rem;
+  overflow-x: auto;
+  padding-bottom: 0.15rem;
+  scrollbar-width: thin;
+}
+
+.date-chip {
+  display: inline-flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  min-width: 4.6rem;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--gray-700);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.date-chip small {
+  color: var(--gray-500);
+  font-weight: 500;
+  font-size: 0.76rem;
+}
+
+.date-chip:hover:not(:disabled) {
+  border-color: var(--blue-300);
+  background: var(--blue-50);
+  color: var(--blue-800);
+}
+
+.date-chip.active,
+.date-chip.active:hover:not(:disabled) {
+  border-color: var(--blue-600);
+  background: var(--blue-600);
+  color: #fff;
+}
+
+.date-chip.active small {
+  color: rgb(255 255 255 / 85%);
+}
+
+.calendar-button {
+  position: relative;
+  display: inline-flex;
+}
+
+.date-display {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #fff;
+  color: var(--gray-800);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.date-display svg {
+  color: var(--blue-600);
+}
+
+.date-display.empty span {
+  color: var(--gray-400);
+  font-weight: 500;
+}
+
+.date-display:hover:not(:disabled) {
+  border-color: var(--blue-300);
+  background: var(--blue-50);
+  color: var(--blue-900);
+}
+
+.date-native {
+  position: absolute;
+  inset-inline-start: 0;
+  bottom: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.date-native.shown {
+  position: static;
+  width: auto;
+  height: auto;
+  margin-inline-start: 0.5rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.time-select {
+  font-weight: 600;
+}
+
+.duration-field {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.duration-field select {
+  flex: 1 1 auto;
+}
+
+.duration-custom {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--gray-600);
+}
+
+.booking-grid .duration-custom input {
+  width: 5.5rem;
+}
+
+.slots-lines {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.time-chip {
+  display: inline-block;
+  margin: 0.1rem 0.15rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid var(--blue-100);
+  color: var(--blue-900);
+  font-size: 0.84rem;
+  white-space: nowrap;
+}
+
+.time-chip.booked {
+  border-color: #f0d6a8;
+  background: var(--warning-bg);
+  color: var(--gray-800);
+}
+
+.booking-actions {
+  margin-top: 1rem;
+  flex-wrap: wrap;
+}
+
+.booking-actions button[type='submit'] {
+  min-width: 10rem;
+  min-height: 2.75rem;
+}
+
+/* The schedule: one clear day line, compact filters, readable rows */
+.schedule-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.6rem 1rem;
+}
+
+.day-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.icon-button {
+  min-width: 2.4rem;
+  min-height: 2.4rem;
+  padding: 0;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.day-current .date-display {
+  min-height: 2.4rem;
+}
+
+.doctor-filter {
+  min-width: 13rem;
+}
+
+.doctor-filter select {
+  min-height: 2.4rem;
+}
+
+.appointments-table td {
+  padding-block: 0.7rem;
+}
+
+.appointments-table tbody tr:hover > td {
+  background: var(--blue-50);
+}
+
+.appointments-table .time-cell {
+  white-space: nowrap;
+}
+
+.appointments-table .time-cell strong,
+.appointments-table .patient-cell a {
+  display: block;
+  font-weight: 700;
+}
+
+.appointments-table .time-cell strong {
+  color: var(--blue-900);
+  font-size: 0.98rem;
+}
+
+.appointments-table :is(.time-cell, .patient-cell) small {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--gray-500);
+  font-size: 0.8rem;
+}
+
+.appointments-table td.actions {
+  display: table-cell;
+}
+
+.appointments-table td.actions > button {
+  margin: 0.15rem;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.84rem;
+}
+
+.appointments-table .row-panel {
+  background: var(--gray-25, #fafbfc);
+}
+
+@media (max-width: 760px) {
+  .booking-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .schedule-filters,
+  .day-nav {
+    width: 100%;
+  }
+
+  .day-nav .day-current {
+    flex: 1 1 auto;
+  }
+
+  .day-nav .day-current .date-display {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .doctor-filter {
+    width: 100%;
+  }
+
+  /* Each appointment becomes a card: labelled lines instead of a wide table. */
+  .appointments-table thead {
+    display: none;
+  }
+
+  .appointments-table,
+  .appointments-table tbody {
+    display: block;
+  }
+
+  .appointments-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.35rem 0.9rem;
+    margin-bottom: 0.75rem;
+    padding: 0.8rem 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: #fff;
+  }
+
+  .appointments-table td,
+  .appointments-table td.actions {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .appointments-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--gray-400);
+    font-size: 0.74rem;
+  }
+
+  .appointments-table :is(.patient-cell, td.actions, .row-panel) {
+    grid-column: 1 / -1;
+  }
+
+  .appointments-table td.actions {
+    min-width: 0;
+    padding-top: 0.35rem;
+    border-top: 1px solid var(--border);
+  }
+}
+
+.card.booking-card {
+  width: min(100%, 60rem);
+}
+
+/* ───────────── Owner decisions 2026-11-13: treatment form controls ───────────── */
+
+/* Quadrant captions inside the left-to-right dental chart keep their own (Arabic) reading order. */
+.dental-chart {
+  padding: 0.9rem 1rem 0.6rem;
+}
+
+.quadrant-caption {
+  direction: rtl;
+  unicode-bidi: plaintext;
+  fill: var(--blue-800);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.tooth-picker.pediatric .quadrant-caption {
+  fill: #9a4a1c;
+}
+
+.scope-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.25rem 0 0;
+  padding: 0.4rem 0.8rem;
+  border-radius: var(--radius-sm);
+  background: var(--blue-50);
+  color: var(--blue-800);
+}
+
+/* Procedure-specific fields in one compact grid: each cell a readable width, never a full-width input. */
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr));
+  gap: 0.85rem 1rem;
+  align-items: start;
+  max-width: 62rem;
+}
+
+.detail-grid .field > input,
+.detail-grid .field > select {
+  width: 100%;
+}
+
+.detail-grid .align-end {
+  align-self: end;
+  justify-self: start;
+}
+
+.implant-grid {
+  padding-top: 0.75rem;
+}
+
+.required-mark {
+  display: inline-block;
+  margin-inline-start: 0.35rem;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: 0.72rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+.field-note {
+  color: var(--gray-500);
+  font-size: 0.78rem;
+  font-weight: 400;
+}
+
+.cost-field > input {
+  border-color: var(--warning-border);
+  background: #fffdf8;
+}
+
+.toggle-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+button.chip.toggle-chip {
+  gap: 0.45rem;
+  min-height: 2.6rem;
+  padding: 0.4rem 0.9rem;
+  border-radius: 10px;
+  background: #fff;
+  border-color: var(--gray-300);
+  font-weight: 600;
+}
+
+.toggle-box {
+  display: inline-grid;
+  place-items: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: 0 0 auto;
+  border: 1.5px solid var(--gray-400);
+  border-radius: 5px;
+  background: #fff;
+  color: var(--blue-600);
+}
+
+.selected > .toggle-box {
+  border-color: #fff;
+}
+
+/* Orthodontics: three selectable cards, any combination (a tick shows what is chosen). */
+.ortho-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.choice-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 12rem));
+  gap: 0.6rem;
+}
+
+button.choice-card {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.6rem;
+  min-height: 3.2rem;
+  padding: 0.6rem 0.9rem;
+  border: 1.5px solid var(--gray-200);
+  border-radius: var(--radius);
+  background: #fff;
+  color: var(--gray-800);
+  font-weight: 600;
+  box-shadow: var(--shadow-xs);
+}
+
+button.choice-card:hover:not(:disabled) {
+  border-color: var(--blue-300);
+  background: var(--blue-50);
+}
+
+button.choice-card.selected {
+  border-color: var(--blue-600);
+  background: var(--blue-600);
+  color: #fff;
+  box-shadow: var(--shadow-sm);
+}
+
+/* The hover tint must not wash out a chosen card (white text on a pale background), including after a tap on touch screens. */
+button.choice-card.selected:hover:not(:disabled) {
+  border-color: var(--blue-700);
+  background: var(--blue-700);
+}
+
+/* ───────────── Date picker ───────────── */
+.date-picker {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  width: 100%;
+  max-width: 15rem;
+}
+
+.date-picker-field {
+  position: relative;
+  display: flex;
+}
+
+/* «13/11/2026» keeps its day/month/year order inside the RTL page (numbers only, so this is no second language). */
+.date-picker-field > input {
+  width: 100%;
+  direction: ltr;
+  text-align: right;
+  /* The calendar button sits at the inline end of the RTL field, i.e. on its left. */
+  padding-left: 2.8rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.date-picker.invalid .date-picker-field > input {
+  border-color: var(--danger);
+  box-shadow: var(--ring-danger);
+}
+
+button.date-picker-toggle {
+  position: absolute;
+  inset-block: 3px;
+  inset-inline-end: 3px;
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--blue-600);
+  box-shadow: none;
+}
+
+button.date-picker-toggle:hover:not(:disabled) {
+  background: var(--blue-50);
+}
+
+.date-picker-error {
+  color: var(--danger);
+  font-size: 0.78rem;
+}
+
+.date-picker-popup {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 0.35rem);
+  inset-inline-start: 0;
+  width: 18.5rem;
+  max-width: calc(100vw - 2rem);
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #fff;
+  box-shadow: var(--shadow-lg);
+}
+
+.date-picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  margin-bottom: 0.5rem;
+}
+
+.date-picker-title {
+  display: flex;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.date-picker-title select {
+  min-height: 2.1rem;
+  padding-block: 0.2rem;
+  padding-inline-start: 0.55rem;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.date-picker-head .icon-button {
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 8px;
+  color: var(--gray-600);
+}
+
+.date-picker-week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.date-picker-week.head span {
+  padding: 0.25rem 0;
+  color: var(--gray-500);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.date-picker-week button.day {
+  display: grid;
+  place-items: center;
+  min-height: 2.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--gray-800);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  box-shadow: none;
+}
+
+.date-picker-week button.day:hover:not(:disabled) {
+  background: var(--blue-50);
+}
+
+.date-picker-week button.day.today {
+  box-shadow: inset 0 0 0 1.5px var(--blue-300);
+  color: var(--blue-800);
+  font-weight: 700;
+}
+
+.date-picker-week button.day.selected {
+  background: var(--blue-600);
+  color: #fff;
+  font-weight: 700;
+}
+
+.date-picker-week button.day:disabled {
+  color: var(--gray-300);
+  background: transparent;
+  cursor: not-allowed;
+}
+
+.date-picker-week button.day:focus-visible {
+  outline: 2px solid var(--blue-600);
+  outline-offset: 1px;
+}
+
+.date-picker-foot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--gray-100);
+}
+
+/* ───────────── Owner decisions 2026-11-13: operations workspace ───────────── */
+
+.optional-mark {
+  margin-inline-start: 0.35rem;
+  color: var(--gray-400);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.unnamed {
+  color: var(--gray-500);
+  font-style: italic;
+}
+
+.phone-number {
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.row-note {
+  display: block;
+  margin-top: 0.1rem;
+  color: var(--gray-500);
+  font-size: 0.78rem;
+  font-weight: 400;
+}
+
+.chip-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  margin-inline-start: 0.2rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: rgb(16 24 40 / 7%);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.chip.selected .chip-count {
+  background: rgb(255 255 255 / 25%);
+}
+
+.filter-chips {
+  margin: 0;
+  overflow-x: auto;
+  flex-wrap: nowrap;
+  padding-bottom: 0.15rem;
+  scrollbar-width: thin;
+}
+
+.filter-chips .chip {
+  flex: 0 0 auto;
+}
+
+/* Search box with its icon inside the field */
+.search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 18rem;
+  max-width: 26rem;
+}
+
+.search-box .icon {
+  position: absolute;
+  inset-inline-start: 0.75rem;
+  color: var(--gray-400);
+  pointer-events: none;
+}
+
+.search-box input {
+  width: 100%;
+  padding-inline-start: 2.4rem;
+}
+
+/* Lead figures above the list */
+.lead-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+button.lead-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #fff;
+  color: var(--gray-700);
+  box-shadow: var(--shadow-xs);
+  text-align: start;
+}
+
+button.lead-stat strong {
+  color: var(--gray-900);
+  font-size: 1.5rem;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+button.lead-stat span {
+  font-size: 0.82rem;
+}
+
+button.lead-stat:hover:not(:disabled) {
+  border-color: var(--blue-300);
+  background: var(--blue-25);
+}
+
+button.lead-stat.active {
+  border-color: var(--blue-600);
+  box-shadow: var(--ring);
+}
+
+button.lead-stat.warn strong {
+  color: var(--warning);
+}
+
+button.lead-stat.warn.quiet strong {
+  color: var(--gray-400);
+}
+
+/* The list and the Lead's panel side by side (stacked on smaller screens) */
+.leads-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.leads-workspace.with-panel {
+  grid-template-columns: minmax(0, 1fr) minmax(22rem, 27rem);
+}
+
+/* Always the full width of its column — whatever it shows (rows, an empty day, loading, an error). A plain .card is a 28rem form card
+   that widens only while it holds a table (.card:has(table)), so without this the list collapsed whenever its table was not rendered.
+   The day strip and the chips scroll inside it (min-width: 0) instead of resizing the page. */
+.leads-list {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.leads-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.leads-toolbar .filter-chips {
+  flex: 1 1 100%;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+/* «تحويلات الأطباء» (Owner decision 2026-11-15: no «الحالة» column for Sales / Reception) — the text columns share the width */
+.referrals-table {
+  width: 100%;
+}
+
+.referrals-table :is(.ref-date, .ref-type, .ref-doctor) {
+  white-space: nowrap;
+}
+
+@media (min-width: 641px) {
+  .referrals-table .ref-patient {
+    min-width: 11rem;
+  }
+
+  .referrals-table .ref-text {
+    min-width: 11rem;
+    width: 20%;
+  }
+
+  .referrals-table.no-status .ref-text {
+    width: 24%;
+  }
+}
+
+/* «حجز موعد» on each referral (Owner decision 2026-11-15): the patient's next booking, if any, above one compact button */
+.referrals-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.referrals-table td.ref-book {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.referrals-table .ref-next {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-bottom: 0.4rem;
+  font-size: 0.74rem;
+  color: var(--success);
+  white-space: normal;
+  min-width: 9rem;
+}
+
+button.ref-book-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.35rem 0.8rem;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.referral-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  margin-bottom: 1rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 10px;
+  background: var(--blue-50);
+  border: 1px solid var(--blue-200);
+  color: var(--blue-900);
+  font-size: 0.88rem;
+}
+
+.referral-note > span {
+  flex: 1 1 20rem;
+  min-width: 0;
+}
+
+.leads-table tbody tr {
+  cursor: pointer;
+}
+
+.leads-table tbody tr:hover {
+  background: var(--blue-25);
+}
+
+.leads-table tbody tr.selected {
+  background: var(--blue-50);
+  box-shadow: inset -3px 0 0 var(--blue-600);
+}
+
+.leads-table tbody tr.closed {
+  opacity: 0.72;
+}
+
+.leads-table tbody tr:focus-visible {
+  outline: 2px solid var(--blue-500);
+  outline-offset: -2px;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.lead-drawer {
+  position: sticky;
+  top: calc(var(--topbar-height) + 1rem);
+  max-height: calc(100vh - var(--topbar-height) - 2rem);
+  overflow-y: auto;
+  padding: 1.1rem 1.1rem 1.25rem;
+}
+
+.drawer-close {
+  position: absolute;
+  inset-inline-end: 0.6rem;
+  top: 0.6rem;
+}
+
+.lead-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.lead-panel h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+  color: var(--gray-800);
+}
+
+.lead-panel-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-bottom: 0.9rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.lead-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding-inline-end: 2rem;
+}
+
+.lead-name h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.lead-name.editing input {
+  flex: 1 1 12rem;
+}
+
+.lead-phone {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.lead-facts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+}
+
+.lead-booking {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.5rem 0.7rem;
+  border-radius: var(--radius-sm);
+  background: var(--gray-50);
+  color: var(--gray-700);
+  font-size: 0.85rem;
+}
+
+.lead-booking.booked {
+  background: var(--blue-50);
+  color: var(--blue-800);
+  font-weight: 600;
+}
+
+.contact-links {
+  display: inline-flex;
+  gap: 0.35rem;
+}
+
+a.contact-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--gray-700);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+a.contact-link.call:hover {
+  border-color: var(--blue-300);
+  color: var(--blue-700);
+  background: var(--blue-50);
+}
+
+a.contact-link.whatsapp {
+  color: #11744a;
+}
+
+a.contact-link.whatsapp:hover {
+  border-color: #9fd9bd;
+  background: #ebf8f1;
+}
+
+.contact-links.compact a.contact-link {
+  padding: 0.35rem;
+  border-radius: 50%;
+}
+
+.lead-contact {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.outcome-buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: 0.45rem;
+}
+
+button.outcome-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 2.6rem;
+  padding: 0.45rem 0.6rem;
+  border: 1.5px solid var(--gray-200);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--gray-800);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+button.outcome-button:hover:not(:disabled) {
+  background: var(--gray-50);
+}
+
+button.outcome-button.selected.tone-success {
+  border-color: var(--success);
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+button.outcome-button.selected.tone-info {
+  border-color: var(--blue-600);
+  background: var(--blue-50);
+  color: var(--blue-800);
+}
+
+button.outcome-button.selected.tone-warning {
+  border-color: #d08a1e;
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+button.outcome-button.selected.tone-neutral {
+  border-color: var(--gray-500);
+  background: var(--gray-100);
+  color: var(--gray-800);
+}
+
+button.outcome-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.call-again {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.quick-dates {
+  display: inline-flex;
+  gap: 0.5rem;
+}
+
+.follow-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  background: var(--gray-100);
+  color: var(--gray-700);
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.follow-chip.today {
+  background: var(--blue-50);
+  color: var(--blue-800);
+}
+
+.follow-chip.overdue {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.lead-history ol {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lead-history li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.65rem;
+  border-inline-start: 3px solid var(--blue-200);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--gray-25);
+  font-size: 0.85rem;
+}
+
+.lead-history li p {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--gray-700);
+}
+
+.lead-file {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.lead-file-side {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+details.collapsible > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+details.collapsible[open] > summary {
+  margin-bottom: 0.75rem;
+}
+
+/* «إدارة اليوم» */
+.section-nav {
+  position: sticky;
+  top: var(--topbar-height);
+  z-index: 5;
+  display: flex;
+  gap: 0.35rem;
+  margin: 0 0 1rem;
+  padding: 0.5rem 0;
+  overflow-x: auto;
+  background: var(--bg);
+}
+
+.section-nav a {
+  flex: 0 0 auto;
+  padding: 0.35rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--gray-700);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.section-nav a:hover {
+  border-color: var(--blue-300);
+  color: var(--blue-700);
+}
+
+.today-page [id] {
+  scroll-margin-top: calc(var(--topbar-height) + 3.5rem);
+}
+
+.grid.cols-5 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.85rem;
+  margin-bottom: 1rem;
+}
+
+.day-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.day-nav .date-picker {
+  width: 10.5rem;
+}
+
+.due-leads {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.due-leads li {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1.4fr) minmax(7rem, 1fr) auto auto auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.25rem;
+  border-bottom: 1px solid var(--gray-100);
+}
+
+.due-leads li:last-child {
+  border-bottom: 0;
+}
+
+.due-lead-name {
+  font-weight: 700;
+}
+
+/* One card per Doctor */
+.doctor-boards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17.5rem, 1fr));
+  gap: 0.9rem;
+}
+
+.doctor-board {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: #fff;
+  box-shadow: var(--shadow-xs);
+  overflow: hidden;
+}
+
+.doctor-board > header {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.8rem 0.95rem;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(180deg, var(--blue-25), #fff);
+}
+
+.doctor-board h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.doctor-avatar {
+  display: grid;
+  place-items: center;
+  width: 2.3rem;
+  height: 2.3rem;
+  border-radius: 50%;
+  background: var(--blue-100);
+  color: var(--blue-800);
+  font-weight: 700;
+}
+
+.board-empty {
+  margin: 0;
+  padding: 1rem;
+  color: var(--gray-400);
+  text-align: center;
+  font-size: 0.85rem;
+}
+
+.board-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 26rem;
+  overflow-y: auto;
+}
+
+.board-item {
+  display: grid;
+  grid-template-columns: 4.4rem minmax(0, 1fr);
+  gap: 0.6rem;
+  padding: 0.65rem 0.95rem;
+  border-bottom: 1px solid var(--gray-100);
+}
+
+.board-item:last-child {
+  border-bottom: 0;
+}
+
+.board-item.arrived {
+  background: var(--warning-bg);
+}
+
+.board-item.status-Completed {
+  background: var(--gray-25);
+}
+
+.board-item.status-Cancelled,
+.board-item.status-NoShow {
+  opacity: 0.6;
+}
+
+.board-time {
+  display: flex;
+  flex-direction: column;
+  color: var(--blue-800);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9rem;
+}
+
+.board-time small {
+  color: var(--gray-500);
+  font-weight: 500;
+}
+
+.board-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.board-patient {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.board-actions {
+  grid-column: 2;
+  display: flex;
+  gap: 0.4rem;
+}
+
+.board-actions:empty {
+  display: none;
+}
+
+.board-actions button {
+  min-height: 2.1rem;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.82rem;
+}
+
+/* The Daily Sheet */
+.daily-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+/* The toolbar and the day's money sit inside the card; only the table runs edge to edge. */
+.daily-sheet > .sheet-toolbar {
+  padding: 0.9rem 1rem 0;
+}
+
+.daily-sheet > .sheet-head,
+.daily-sheet > .empty-state {
+  padding-inline: 1rem;
+}
+
+.ltr-label {
+  direction: ltr;
+  unicode-bidi: isolate;
+  letter-spacing: 0.02em;
+}
+
+/* Wide enough that names, times and Doctors stay on one line; the sheet scrolls inside its frame on smaller screens. */
+.sheet-table {
+  min-width: 62rem;
+}
+
+.sheet-table th {
+  white-space: nowrap;
+}
+
+/* Eleven columns: tighter inner padding keeps the whole sheet, الحالة included, inside a standard desktop width. */
+.sheet-table th,
+.sheet-table td {
+  padding-inline: 0.45rem;
+}
+
+.sheet-table th:first-child,
+.sheet-table td:first-child {
+  padding-inline-start: 1rem;
+}
+
+.sheet-table th:last-child,
+.sheet-table td:last-child {
+  padding-inline-end: 1rem;
+}
+
+.sheet-table td:first-child {
+  min-width: 11.5rem;
+}
+
+.sheet-table .row-note,
+.sheet-table td[data-label='DR'],
+.sheet-table td[data-label='السيلز'],
+.sheet-table td[data-label='الإجراء'] {
+  white-space: nowrap;
+}
+
+.sheet-table td[data-label='الباقي'] .row-note {
+  white-space: normal;
+  min-width: 8rem;
+}
+
+.sheet-table td.num,
+.sheet-table th.num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sheet-table td.owed {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.sheet-table tfoot th {
+  background: var(--blue-50);
+  color: var(--blue-900);
+}
+
+.sheet-name {
+  font-weight: 700;
+}
+
+.sheet-row.state-danger td,
+.sheet-row.state-neutral td {
+  color: var(--gray-500);
+}
+
+.sheet-detail td {
+  background: var(--gray-25);
+}
+
+.sheet-detail ul {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+
+button.procedures-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+/* The Daily Sheet card (Owner decision 2026-11-14): a quiet toolbar (search + day), the day's money and date, then the table. */
+.sheet-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.sheet-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 18rem;
+  max-width: 30rem;
+}
+
+.sheet-search > svg {
+  position: absolute;
+  inset-inline-start: 0.8rem;
+  color: var(--gray-400);
+  pointer-events: none;
+}
+
+.sheet-search > input {
+  width: 100%;
+  padding-inline-start: 2.4rem;
+}
+
+.day-nav .today-button.current {
+  border-color: var(--blue-200);
+  background: var(--blue-50);
+  color: var(--blue-700);
+}
+
+.sheet-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+}
+
+.day-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: min(100%, 20rem);
+}
+
+.day-summary-table {
+  width: 100%;
+  border: 1px solid var(--blue-100);
+  border-radius: var(--radius);
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  background: #fff;
+}
+
+.day-summary-table th,
+.day-summary-table td {
+  padding: 0.4rem 0.9rem;
+  border-bottom: 1px solid var(--blue-100);
+}
+
+.day-summary-table tr:last-child th,
+.day-summary-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.day-summary-table th {
+  width: 55%;
+  background: var(--blue-50);
+  color: var(--blue-900);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.day-summary-table td {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.day-summary-table td .row-note {
+  display: block;
+  color: var(--gray-500);
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+
+.day-summary-table tr.strong td {
+  color: var(--success);
+}
+
+.sheet-daybox {
+  display: grid;
+  margin: 0;
+  border: 1px solid var(--blue-100);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: #fff;
+}
+
+.sheet-daybox > div {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(8rem, auto);
+}
+
+.sheet-daybox > div + div {
+  border-top: 1px solid var(--blue-100);
+}
+
+.sheet-daybox dt,
+.sheet-daybox dd {
+  margin: 0;
+  padding: 0.45rem 0.9rem;
+}
+
+.sheet-daybox dt {
+  background: var(--blue-50);
+  color: var(--blue-900);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.sheet-daybox dd {
+  font-weight: 700;
+  text-align: center;
+}
+
+/* «الملف مفتوح عند الطبيب»: a temporary presence highlight, not a status. */
+.sheet-table tbody tr.sheet-row.doctor-open > td {
+  background: var(--danger-bg);
+}
+
+.sheet-table tbody tr.sheet-row.doctor-open > td:first-child {
+  box-shadow: inset -3px 0 0 var(--danger);
+}
+
+.doctor-open-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  max-width: 8.5rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 10px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 0.76rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.doctor-open-badge > svg {
+  flex: none;
+}
+
+.day-summary-note {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  color: var(--gray-600);
+  font-size: 0.82rem;
+}
+
+/* The inbox */
+.inbox-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inbox-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.inbox-list li.unread {
+  border-color: var(--blue-200);
+  background: var(--blue-25);
+}
+
+.inbox-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.inbox-list li.unread .inbox-dot {
+  background: var(--blue-600);
+}
+
+.inbox-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.inbox-list .actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+@media (max-width: 1100px) {
+  .leads-workspace.with-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lead-drawer {
+    position: static;
+    max-height: none;
+    order: -1;
+  }
+
+  .lead-file {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .lead-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .leads-table thead,
+  .sheet-table thead,
+  .referrals-table thead {
+    display: none;
+  }
+
+  .referrals-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.35rem 0.8rem;
+    padding: 0.75rem 0.85rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .referrals-table td {
+    display: block;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+    width: auto;
+    white-space: normal;
+  }
+
+  .referrals-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--gray-400);
+    font-size: 0.72rem;
+  }
+
+  .referrals-table :is(.ref-patient, .ref-text, .ref-book) {
+    grid-column: 1 / -1;
+  }
+
+  .referrals-table td.ref-book {
+    text-align: start;
+  }
+
+  .leads-table tr,
+  .sheet-table tbody tr.sheet-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.3rem 0.8rem;
+    padding: 0.75rem 0.85rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .leads-table td,
+  .sheet-table tbody td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .leads-table td[data-label]::before,
+  .sheet-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--gray-400);
+    font-size: 0.72rem;
+  }
+
+  .leads-table td:first-child,
+  .sheet-table td:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .sheet-table td.num {
+    text-align: start;
+  }
+
+  .sheet-table {
+    min-width: 0;
+  }
+
+  .sheet-table td:first-child {
+    min-width: 0;
+  }
+
+  .sheet-table tbody tr.sheet-row.doctor-open {
+    border-color: var(--danger-border);
+    background: var(--danger-bg);
+  }
+
+  .sheet-table tbody tr.sheet-row.doctor-open > td,
+  .sheet-table tbody tr.sheet-row.doctor-open > td:first-child {
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .sheet-search {
+    max-width: none;
+  }
+
+  .sheet-table tfoot tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sheet-table tfoot th:empty {
+    display: none;
+  }
+
+  .due-leads li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .doctor-boards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .inbox-list li {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .inbox-list .actions {
+    grid-column: 2;
+  }
+
+  .page-header .day-nav {
+    flex-wrap: wrap;
+  }
+}
+
+/* ───────────── «الديلي شيت» on the Sales home (Owner decision 2026-11-14): full width, spreadsheet look ───────────── */
+.sheet-section {
+  margin-top: 0.25rem;
+}
+
+.sheet-section > header {
+  padding-block: 1rem;
+}
+
+.sheet-section-title {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.sheet-section-title h2 {
+  font-size: 1.25rem;
+}
+
+.sheet-section-icon {
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 12px;
+  background: var(--blue-50);
+  color: var(--blue-700);
+}
+
+/* The table sits inside the card like the clinic's sheet: framed, gridlines, a blue header row. */
+.daily-sheet > .sheet-scroll {
+  margin: 0 1rem 1rem;
+  border: 1px solid var(--blue-100);
+  border-radius: var(--radius);
+}
+
+.sheet-table th,
+.sheet-table td {
+  border-inline-start: 1px solid var(--blue-100);
+}
+
+.sheet-table th:first-child,
+.sheet-table td:first-child {
+  border-inline-start: 0;
+}
+
+.sheet-table thead th {
+  background: var(--blue-50);
+  color: var(--blue-900);
+  font-size: 0.85rem;
+  font-weight: 700;
+  border-bottom: 1px solid var(--blue-200);
+}
+
+/* Patient check-in from the search */
+.checkin-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--blue-200);
+  border-radius: var(--radius);
+  background: var(--blue-50);
+}
+
+.checkin-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  color: var(--blue-900);
+}
+
+.checkin-head .muted {
+  font-size: 0.82rem;
+}
+
+.checkin-panel .ok {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+}
+
+.checkin-empty {
+  margin: 0;
+}
+
+.checkin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.checkin-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.6rem 0.85rem;
+  border: 1px solid var(--blue-100);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.checkin-patient {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem 0.8rem;
+}
+
+.checkin-code {
+  color: var(--gray-500);
+  font-size: 0.82rem;
+}
+
+.checkin-appointments {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.35rem;
+}
+
+.checkin-appointments > .muted {
+  font-size: 0.85rem;
+}
+
+.checkin-appointment {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.checkin-when {
+  color: var(--gray-600);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .daily-sheet > .sheet-scroll {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .sheet-table th,
+  .sheet-table td {
+    border-inline-start: 0;
+  }
+
+  .checkin-panel {
+    margin: 0;
+  }
+
+  .checkin-list > li,
+  .checkin-appointments {
+    align-items: stretch;
+  }
+}
+
+/* The framed sheet must keep all eleven columns in view on a standard desktop: long statuses wrap inside their column. */
+.daily-sheet > .sheet-scroll {
+  margin-inline: 0.5rem;
+}
+
+.sheet-table td[data-label='الحالة'] .badge {
+  white-space: nowrap;
+}
+
+.sheet-table td[data-label='الحالة'] {
+  min-width: 6.5rem;
+}
+
+.sheet-table td[data-label='الباقي'] .row-note {
+  min-width: 6.5rem;
+}
+
+/* Sales home on a phone: the seven figures two per row, so «الديلي شيت» is reached without scrolling past seven tall cards. */
+@media (max-width: 640px) {
+  .grid.home-figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+
+  .home-figures .stat {
+    gap: 0.5rem;
+    padding: 0.75rem 0.8rem;
+  }
+
+  .home-figures .stat-icon {
+    width: 2.1rem;
+    height: 2.1rem;
+  }
+
+  .home-figures .stat-label {
+    font-size: 0.78rem;
+  }
+}
+
+/* ───────────── «مواعيد الأطباء اليوم» (Owner decision 2026-11-14): one table per Doctor, the clinic's Excel made readable ───────────── */
+.doctor-tables-section > header {
+  padding-block: 1rem;
+}
+
+.doctor-tables {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 0 1rem 1rem;
+}
+
+.doctor-table-card {
+  border: 1px solid var(--blue-100);
+  border-radius: var(--radius);
+  background: #fff;
+  overflow: hidden;
+}
+
+.doctor-table-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.7rem 1rem;
+  border-bottom: 1px solid var(--blue-100);
+  background: linear-gradient(180deg, var(--blue-50), #fff);
+}
+
+.doctor-table-head h3 {
+  margin: 0;
+  color: var(--blue-900);
+  font-size: 1.05rem;
+}
+
+.doctor-table-count {
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: var(--blue-600);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.doctor-table-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-inline-start: auto;
+}
+
+.doctor-day-table {
+  width: 100%;
+  min-width: 52rem;
+}
+
+.doctor-day-table thead th {
+  background: var(--gray-50);
+  color: var(--gray-600);
+  font-size: 0.8rem;
+}
+
+.doctor-day-table th,
+.doctor-day-table td {
+  padding: 0.55rem 0.75rem;
+  vertical-align: middle;
+}
+
+.doctor-day-table th:first-child,
+.doctor-day-table td:first-child {
+  padding-inline-start: 1rem;
+}
+
+.doctor-day-table td.appt-time {
+  white-space: nowrap;
+}
+
+.doctor-day-table td.appt-time strong {
+  display: block;
+  color: var(--blue-900);
+  font-variant-numeric: tabular-nums;
+}
+
+.doctor-day-table td small {
+  display: block;
+  color: var(--gray-500);
+  font-size: 0.75rem;
+}
+
+.doctor-day-table .appt-reason {
+  max-width: 16rem;
+}
+
+.doctor-day-table .appt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.3rem;
+}
+
+.doctor-day-table .appt-actions button {
+  padding: 0.3rem 0.65rem;
+  font-size: 0.8rem;
+}
+
+.doctor-day-table .appt-actions button.link {
+  padding-inline: 0.35rem;
+}
+
+.doctor-day-table .actions-head {
+  text-align: end;
+}
+
+.appt-state {
+  white-space: nowrap;
+}
+
+/* Status colours (the seven statuses; arrival is the separate green chip) */
+.appt-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.55rem;
+  border: 1px solid var(--gray-200);
+  border-radius: 999px;
+  background: var(--gray-50);
+  color: var(--gray-700);
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.appt-status[data-status='Confirmed'] {
+  border-color: var(--blue-200);
+  background: var(--blue-50);
+  color: var(--blue-700);
+}
+
+.appt-status[data-status='InTreatment'] {
+  border-color: #f3d19c;
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.appt-status[data-status='Completed'] {
+  border-color: #b7e2cd;
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.appt-status[data-status='Cancelled'] {
+  border-color: var(--danger-border);
+  background: #fdf3f2;
+  color: #b4534a;
+}
+
+.appt-status[data-status='NoShow'] {
+  border-color: var(--gray-200);
+  background: var(--gray-100);
+  color: var(--gray-500);
+}
+
+.appt-status[data-status='Rescheduled'] {
+  border-color: #c9dcf0;
+  background: #f4f8fc;
+  color: #4a6f96;
+  font-style: italic;
+}
+
+.arrival-chip {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: 0.35rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: var(--success);
+  color: #fff;
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.doctor-table-chips .arrival-chip {
+  margin-inline-start: 0;
+}
+
+/* Row tints: waiting patients stand out; closed rows step back. */
+.appt-row.waiting > td {
+  background: #f1faf5;
+}
+
+.appt-row[data-status='InTreatment'] > td {
+  background: #fffaf0;
+}
+
+.appt-row[data-status='Cancelled'] > td,
+.appt-row[data-status='NoShow'] > td,
+.appt-row[data-status='Rescheduled'] > td {
+  color: var(--gray-500);
+}
+
+.appt-row[data-status='Cancelled'] .sheet-name,
+.appt-row[data-status='NoShow'] .sheet-name,
+.appt-row[data-status='Rescheduled'] .sheet-name {
+  color: var(--gray-500);
+}
+
+.doctors-free {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.6rem 0.9rem;
+  border: 1px dashed var(--blue-200);
+  border-radius: var(--radius);
+  color: var(--gray-600);
+  font-size: 0.85rem;
+}
+
+@media (max-width: 640px) {
+  .doctor-tables {
+    padding: 0 0 0.75rem;
+  }
+
+  .doctor-day-table {
+    min-width: 0;
+  }
+
+  .doctor-day-table thead {
+    display: none;
+  }
+
+  .doctor-day-table tbody tr.appt-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.3rem 0.8rem;
+    padding: 0.75rem 0.85rem;
+    border-bottom: 1px solid var(--blue-100);
+  }
+
+  .doctor-day-table tbody td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  /* On a phone each row is a card: the tint colours the whole card, not each cell. */
+  .doctor-day-table tbody tr.appt-row > td {
+    background: transparent;
+  }
+
+  .doctor-day-table tbody tr.appt-row.waiting {
+    background: #f1faf5;
+  }
+
+  .doctor-day-table tbody tr.appt-row[data-status='InTreatment'] {
+    background: #fffaf0;
+  }
+
+  .doctor-day-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--gray-400);
+    font-size: 0.72rem;
+  }
+
+  .doctor-day-table td.appt-actions-cell {
+    grid-column: 1 / -1;
+  }
+
+  .doctor-day-table .appt-actions {
+    justify-content: flex-start;
+  }
+
+  .doctor-table-chips {
+    margin-inline-start: 0;
+  }
+}
+
+/* «تسجيل دفعة» from the Daily Sheet (Owner decision 2026-11-15): the row's payment state derived from the ledger, the action, the dialog */
+.sheet-table .pay-state {
+  display: block;
+  width: fit-content;
+  margin-inline-start: auto;
+  margin-top: 0.2rem;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.pay-state.tone-success {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.pay-state.tone-warning {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.pay-state.tone-danger {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.sheet-table button.sheet-pay-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.25rem;
+  padding: 0;
+  font-size: 0.74rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sheet-paid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0 0.5rem 0.75rem;
+}
+
+.sheet-pay-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  width: min(100%, 40rem);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+}
+
+.sheet-pay-dialog h2 {
+  margin: 0;
+}
+
+.sheet-pay-patient {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.75rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 10px;
+  background: var(--blue-50);
+}
+
+.sheet-pay-owed {
+  margin-inline-start: auto;
+  font-size: 0.85rem;
+  color: var(--gray-700);
+}
+
+.sheet-pay-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.sheet-pay-lines legend {
+  margin-bottom: 0.35rem;
+  padding: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--gray-600);
+}
+
+.sheet-pay-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.35rem 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--gray-200);
+  border-radius: 10px;
+  transition: border-color 0.12s var(--ease), background-color 0.12s var(--ease);
+}
+
+.sheet-pay-line.chosen {
+  border-color: var(--blue-200);
+  background: var(--blue-50);
+}
+
+.sheet-pay-what {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  min-width: 0;
+}
+
+.sheet-pay-what .hint {
+  font-size: 0.78rem;
+}
+
+.sheet-pay-max {
+  align-self: center;
+  font-size: 0.8rem;
+  color: var(--gray-600);
+  white-space: nowrap;
+}
+
+.sheet-pay-input {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+}
+
+.sheet-pay-input input {
+  width: 9rem;
+  direction: ltr;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet-pay-input button.link {
+  padding: 0;
+  font-size: 0.8rem;
+}
+
+.sheet-pay-line .field-error {
+  grid-column: 1 / -1;
+}
+
+.sheet-pay-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--gray-100);
+}
+
+.sheet-pay-methods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.sheet-pay-total strong {
+  font-size: 1.15rem;
+  color: var(--blue-800);
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet-pay-dialog .actions {
+  margin-top: 0;
+}
+
+@media (max-width: 640px) {
+  .sheet-table .pay-state {
+    margin-inline-start: 0;
+  }
+
+  .sheet-pay-owed {
+    margin-inline-start: 0;
+  }
+}
+
+/* INSTA / V.C: InstaPay and Visa each on its own short line, so a row paid by both never widens the column */
+.sheet-table .sheet-parts > span {
+  display: block;
+  white-space: nowrap;
+}
+
+/* The sheet search (Owner decision 2026-11-15): nobody found → «تسجيل مريض جديد»; no appointment today → «إضافة لليوم» */
+.checkin-none {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px dashed var(--blue-300);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.checkin-none > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.checkin-none strong {
+  color: var(--blue-900);
+}
+
+.checkin-none .muted {
+  font-size: 0.85rem;
+}
+
+.checkin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.4rem;
+}
+
+.add-today {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem 0.75rem;
+  width: min(100%, 34rem);
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--blue-200);
+  border-radius: 10px;
+  background: var(--blue-50);
+}
+
+.add-today :is(.field-error, .hint, .error, .add-today-actions) {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.add-today .field :is(select, input) {
+  width: 100%;
+}
+
+.add-today-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.sheet-register-dialog {
+  width: min(100%, 46rem);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+}
+
+.sheet-register-dialog h2#sheet-register-title {
+  margin: 0;
+}
+
+.sheet-register-dialog > .hint {
+  margin: 0;
+}
+
+.sheet-register-dialog .actions {
+  margin-top: 0;
+}
+
+@media (max-width: 640px) {
+  .add-today {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .checkin-actions {
+    justify-content: stretch;
+  }
+}
+
+/* ===================== Master workflows (Owner decisions 2026-11-21) ===================== */
+
+/* Daily Sheet: «+ تسجيل مصروف» and the clickable «مجموع المصروفات» */
+.sheet-expense-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+
+.day-summary-table tr.clickable:hover {
+  background: var(--blue-25);
+}
+
+.day-summary-table .summary-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0;
+  font-weight: inherit;
+  color: var(--blue-700);
+}
+
+.expense-dialog,
+.day-expenses-dialog,
+.fixed-lab-dialog,
+.reschedule-dialog {
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.expense-dialog {
+  width: min(100%, 40rem);
+}
+
+.day-expenses-dialog {
+  width: min(100%, 46rem);
+}
+
+.fixed-lab-dialog {
+  width: min(100%, 50rem);
+}
+
+.reschedule-dialog {
+  width: min(100%, 48rem);
+}
+
+.expense-dialog h2,
+.day-expenses-dialog h2,
+.fixed-lab-dialog h2 {
+  margin: 0;
+}
+
+.expense-dialog > .hint,
+.day-expenses-dialog > .hint,
+.fixed-lab-dialog > .hint {
+  margin: 0;
+}
+
+.expense-dialog .actions,
+.day-expenses-dialog .actions,
+.fixed-lab-dialog .actions,
+.reschedule-dialog .actions {
+  margin-top: 0;
+}
+
+.fixed-lab-dialog h3 {
+  margin: 0.2rem 0 0;
+  font-size: 1rem;
+}
+
+.compact-table {
+  width: 100%;
+  font-size: 0.9rem;
+}
+
+.compact-table th,
+.compact-table td {
+  padding: 0.5rem 0.6rem;
+}
+
+.compact-table tfoot th {
+  background: var(--gray-50);
+}
+
+/* Registration: «التاريخ المرضي» in the same form */
+.section-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  min-height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.section-toggle:hover:not(:disabled) {
+  background: none;
+  color: var(--blue-700);
+}
+
+.section-toggle > svg:last-child {
+  margin-inline-start: auto;
+  transition: transform 0.15s var(--ease);
+}
+
+.medical-section.open .section-toggle > svg:last-child {
+  transform: rotate(180deg);
+}
+
+.medical-section > .hint {
+  margin: 0.35rem 0 0;
+}
+
+.medical-answers {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.medical-answers > .hint {
+  margin: 0;
+}
+
+.medical-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 1.5rem;
+}
+
+.medical-question {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px dashed var(--gray-200);
+}
+
+.medical-label {
+  font-size: 0.92rem;
+  color: var(--gray-800);
+}
+
+.tri-state {
+  display: inline-flex;
+  flex: none;
+  border: 1px solid var(--gray-200);
+  border-radius: 999px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.tri-option {
+  min-width: 2.6rem;
+  min-height: auto;
+  padding: 0.25rem 0.65rem;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+  color: var(--gray-600);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.tri-option + .tri-option {
+  border-inline-start: 1px solid var(--gray-200);
+}
+
+.tri-option:hover:not(:disabled) {
+  background: var(--blue-50);
+  color: var(--blue-800);
+}
+
+.tri-option.active,
+.tri-option.active:hover:not(:disabled) {
+  background: var(--blue-600);
+  color: #fff;
+}
+
+.tri-option.active.yes,
+.tri-option.active.yes:hover:not(:disabled) {
+  background: var(--warning);
+}
+
+/* «—» (not answered) is the resting state: quiet, so the real answers stand out. */
+.tri-option.active.none,
+.tri-option.active.none:hover:not(:disabled) {
+  background: var(--gray-100);
+  color: var(--gray-500);
+}
+
+/* Reschedule dialog: the booking controls, the appointment being moved on top */
+.reschedule-dialog.booking-card {
+  border: 0;
+  padding: 1.5rem;
+}
+
+.reschedule-current {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--blue-100);
+  border-radius: var(--radius);
+  background: var(--blue-50);
+}
+
+/* Leads by registration month and day */
+.month-day-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding-bottom: 0.8rem;
+  margin-bottom: 0.8rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.month-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.month-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.month-picker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 9.5rem;
+  height: 2.5rem;
+  padding: 0 0.9rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: #fff;
+  color: var(--gray-800);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.month-picker:hover {
+  border-color: var(--blue-300);
+  background: var(--blue-50);
+}
+
+.month-picker input[type="month"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.month-total {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.day-strip {
+  display: flex;
+  gap: 0.35rem;
+  overflow-x: auto;
+  padding-bottom: 0.3rem;
+  scrollbar-width: thin;
+}
+
+.day-chip {
+  display: inline-flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.05rem;
+  min-width: 2.7rem;
+  min-height: auto;
+  padding: 0.3rem 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--gray-800);
+  font-weight: 700;
+  box-shadow: none;
+}
+
+.day-chip small {
+  color: var(--blue-700);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.day-chip.all {
+  min-width: 4.8rem;
+}
+
+.day-chip.empty {
+  color: var(--gray-400);
+}
+
+.day-chip.empty small {
+  color: var(--gray-300);
+}
+
+.day-chip.is-today {
+  border-color: var(--blue-400);
+}
+
+.day-chip:hover:not(:disabled) {
+  border-color: var(--blue-300);
+  background: var(--blue-50);
+}
+
+.day-chip.active,
+.day-chip.active:hover:not(:disabled) {
+  border-color: var(--blue-600);
+  background: var(--blue-600);
+  color: #fff;
+}
+
+.day-chip.active small {
+  color: rgb(255 255 255 / 85%);
+}
+
+.month-day-nav.is-disabled .day-strip {
+  opacity: 0.5;
+}
+
+.month-day-note {
+  margin: 0;
+}
+
+/* «مصاريف زراعة»: three parts and their total */
+.implant-costs {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+  padding: 0.7rem 0.9rem 0.85rem;
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius);
+  background: #fffaf2;
+}
+
+.implant-costs legend {
+  padding: 0 0.35rem;
+  color: var(--gray-800);
+  font-weight: 700;
+}
+
+.implant-costs-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.6rem 0.8rem;
+  align-items: end;
+}
+
+.implant-costs-grid .field input {
+  width: 100%;
+}
+
+.implant-costs-total output {
+  display: flex;
+  align-items: center;
+  min-height: 2.6rem;
+  padding: 0 0.75rem;
+  border: 1px dashed var(--warning-border);
+  border-radius: var(--radius-sm);
+  background: #fff;
+  color: var(--gray-900);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.implant-costs > .field-note {
+  display: block;
+  margin-top: 0.45rem;
+}
+
+/* The expense sheets: figures, then the table */
+.sheet-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0.85rem 0;
+}
+
+.sheet-figures .figure {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 9rem;
+  padding: 0.55rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--gray-25);
+}
+
+.sheet-figures .figure small {
+  color: var(--muted);
+}
+
+.sheet-figures .figure strong {
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet-figures .figure.warn {
+  border-color: var(--warning-border);
+  background: var(--warning-bg);
+}
+
+.expense-sheet td .row-note {
+  display: block;
+}
+
+@media (max-width: 760px) {
+  .implant-costs-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .medical-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .reschedule-dialog .booking-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .reschedule-dialog.booking-card {
+    padding: 1rem;
+  }
+
+  .month-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .sheet-expense-button {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+}
+
+/* ===================== Manager review (Owner decision 2026-11-21) ===================== */
+
+/* A long menu (the Manager's): denser rows, a visible scrollbar and a fade that says «there is more below». */
+.nav.dense {
+  padding-top: 0.6rem;
+  scrollbar-color: var(--gray-300) transparent;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 1.75rem), transparent);
+  padding-bottom: 1.75rem;
+}
+
+.nav.dense .nav-group + .nav-group {
+  margin-top: 0.7rem;
+}
+
+.nav.dense .nav-heading {
+  margin-bottom: 0.15rem;
+}
+
+.sidebar .nav.dense a {
+  min-height: 2.15rem;
+  padding: 0.3rem 0.75rem;
+  margin-bottom: 1px;
+  font-size: 0.9rem;
+}
+
+/* One filter bar per list: the fields side by side, wrapping on small screens. */
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.6rem 0.9rem;
+}
+
+.filter-bar > .field {
+  flex: 0 1 12rem;
+  margin: 0;
+}
+
+.filter-bar > .field select {
+  width: 100%;
+}
+
+.filter-bar > .filter-search {
+  flex: 1 1 16rem;
+}
+
+.filter-bar .sheet-search {
+  flex: none;
+  max-width: none;
+}
+
+.filter-check {
+  align-self: center;
+  margin-bottom: 0.35rem;
+}
+
+/* Full width also while it shows an empty period, loading or an error (not only while its table is rendered — see .leads-list). */
+.finance-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.finance-card > .hint {
+  margin: 0.4rem 0 0;
+}
+
+.finance-table {
+  width: 100%;
+  font-size: 0.9rem;
+}
+
+.finance-table td .row-note {
+  display: block;
+}
+
+.finance-table td.actions,
+.finance-table th.actions-head {
+  white-space: nowrap;
+}
+
+.categories-card > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.categories-card > summary::-webkit-details-marker {
+  display: none;
+}
+
+.categories-card > summary::after {
+  content: '▾';
+  margin-inline-start: auto;
+  color: var(--gray-400);
+  transition: transform 0.15s var(--ease);
+}
+
+.categories-card[open] > summary::after {
+  transform: rotate(180deg);
+}
+
+.categories-card > summary h2 {
+  margin: 0;
+}
+
+.categories-card[open] > summary {
+  margin-bottom: 0.75rem;
+}
+
+.payroll-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.payroll-bar .tabs {
+  margin: 0;
+}
+
+.report-block + .report-block {
+  margin-top: 1.25rem;
+}
+
+.report-lines {
+  width: 100%;
+}
+
+.report-lines td.num {
+  width: 12rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-lines tr.total td {
+  font-weight: 700;
+  background: var(--gray-50);
+}
+
+.report-result {
+  margin-top: 1.25rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius);
+  background: var(--blue-50);
+  color: var(--blue-900);
+}
+
+.inline-field {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.inline-field > span {
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .filter-bar > .field {
+    flex: 1 1 100%;
+  }
+
+  .payroll-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+/* Phones (Owner decision 2026-11-21): the expense sheets and the Manager's finance lists read as one card per row, like the appointments. */
+@media (max-width: 640px) {
+  :is(.expense-sheet, .finance-table) thead {
+    display: none;
+  }
+
+  :is(.expense-sheet, .finance-table),
+  :is(.expense-sheet, .finance-table) tbody,
+  :is(.expense-sheet, .finance-table) tfoot {
+    display: block;
+  }
+
+  :is(.expense-sheet, .finance-table) tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.35rem 0.9rem;
+    margin-bottom: 0.75rem;
+    padding: 0.8rem 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: #fff;
+  }
+
+  :is(.expense-sheet, .finance-table) tbody td {
+    display: block;
+    padding: 0;
+    border: 0;
+    text-align: start;
+  }
+
+  :is(.expense-sheet, .finance-table) td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--gray-400);
+    font-size: 0.74rem;
+  }
+
+  :is(.expense-sheet, .finance-table) td.actions {
+    grid-column: 1 / -1;
+    padding-top: 0.35rem;
+    border-top: 1px solid var(--border);
+  }
+
+  :is(.expense-sheet, .finance-table) tfoot tr {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.6rem 0.9rem;
+    border-radius: var(--radius);
+    background: var(--gray-50);
+  }
+
+  :is(.expense-sheet, .finance-table) tfoot th:empty {
+    display: none;
+  }
+}
+
+/* Manager «المالية» by Doctor / Sales (Owner decision 2026-11-21): the scope bar, its summary and the "filter does not apply" note. */
+.finance-scope {
+  margin-bottom: 0.9rem;
+  padding: 0.85rem 1rem;
+}
+
+.finance-scope .segmented button {
+  min-height: 2.25rem;
+  padding-inline: 0.9rem;
+  font-size: 0.88rem;
+}
+
+.finance-summary {
+  margin-bottom: 0.9rem;
+}
+
+.finance-summary h2 {
+  margin: 0 0 0.6rem;
+  font-size: 1.05rem;
+}
+
+.finance-summary h2 small {
+  font-weight: 400;
+  font-size: 0.8rem;
+}
+
+.scope-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  margin: 0 0 0.75rem;
+  padding: 0.6rem 0.85rem;
+  border: 1px solid var(--blue-100);
+  border-radius: var(--radius);
+  background: var(--blue-50);
+  color: var(--blue-800);
+  font-size: 0.88rem;
+}
+
+.sheet-filter-bar {
+  margin-bottom: 0.75rem;
+}
+
+.filter-clear {
+  align-self: flex-end;
+}
+
+.expense-sheet td.total-only-note {
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .finance-scope .segmented {
+    width: 100%;
+  }
+
+  .finance-scope .segmented button {
+    flex: 1 1 0;
+    padding-inline: 0.4rem;
+  }
+
+  .expense-sheet td.total-only-note {
+    grid-column: 1 / -1;
+    text-align: start;
+  }
+}
+
+/* The Manager's expense dialog (Owner decision 2026-11-21): the shared four fields, then the Manager's own extras under a small heading. */
+.form-subhead {
+  margin: 0.9rem 0 0.4rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+  color: var(--gray-500, #6b7280);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+/* One Leads workspace for Sales and the Manager (Owner decision 2026-11-21): the Manager's tools sit inside the same layout. */
+.lead-create {
+  margin-bottom: 0.9rem;
+}
+
+.lead-create > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--blue-800);
+}
+
+.lead-create-form {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 0.8rem;
+}
+
+.leads-toolbar .lead-owner-filter {
+  flex: 0 1 14rem;
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.lead-manager-tools {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border);
+}
+
+.lead-manager-tools h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+/* The scope bar, the person's summary and the Leads tools span the page like the lists under them (a plain .card is 28rem). */
+.card:is(.finance-scope, .finance-summary, .finance-empty, .lead-create) {
+  width: 100%;
+}
+
+.finance-scope .segmented button {
+  white-space: nowrap;
+}
+
+.finance-summary .sheet-figures {
+  margin-bottom: 0.25rem;
+}
+
+.card.lead-create:not([open]) {
+  padding-block: 0.75rem;
+}
+
+/* Owner decision 2026-11-27: «إضافة عميل محتمل» for Sales / Reception and the Manager — one prominent button beside the title, one
+   compact dialog; the list says exactly which registration day / month it shows. */
+.lead-add-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+
+.lead-created-note {
+  margin-bottom: 0.9rem;
+}
+
+.lead-stats-note {
+  margin: -0.5rem 0 0.9rem;
+  font-size: 0.8rem;
+}
+
+.leads-result {
+  margin: 0.6rem 0 0.4rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.leads-result strong {
+  color: var(--blue-800);
+}
+
+.leads-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  padding-bottom: 1rem;
+}
+
+.month-total-error {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--danger, #b42318);
+}
+
+.lead-create-dialog {
+  display: grid;
+  gap: 0.75rem;
+  width: min(100%, 30rem);
+}
+
+.lead-create-dialog h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+}
+
+.lead-create-dialog .hint {
+  margin: -0.35rem 0 0;
+}
+
+.lead-create-dialog .duplicate-note {
+  margin-top: 0.35rem;
+}
+
+.lead-more-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  justify-self: start;
+}
+
+.lead-more-toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.lead-more {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.lead-create-dialog .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+@media (max-width: 640px) {
+  .lead-add-button {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* «مصاريف زراعة»: Crown / Abutment / Screw stacked on a phone (one row on desktop). */
+@media (max-width: 480px) {
+  .implant-costs-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,5 +1,6 @@
 using Clinic.Modules.Clinical.Contracts;
 using Clinic.Modules.Clinical.Features.Doctor;
+using Clinic.Modules.Clinical.Features.Presence;
 using Clinic.Modules.Clinical.Features.Sales;
 using Clinic.Modules.Clinical.Infrastructure;
 using Clinic.Modules.Patients.Contracts;
@@ -23,6 +24,7 @@ public static class ClinicalModule
         services.AddScoped<DoctorClinicalViews>();
         services.AddScoped<IClinicalVisitAccess, ClinicalVisitAccess>();
         services.AddScoped<IPatientTimelineSource, ClinicalTimelineSource>();
+        services.AddScoped<IPatientPresenceSource, PatientPresenceSource>();
 
         // Completes the Patients port (FR-PAT-008): replaces the "no Visit yet" default registered by Patients.
         services.Replace(ServiceDescriptor.Scoped<IEditableVisitPort, EditableVisitPort>());
@@ -34,9 +36,18 @@ public static class ClinicalModule
         return services;
     }
 
-    public static void ConfigureModel(ModelBuilder model) => ClinicalModel.Configure(model);
+    public static void ConfigureModel(ModelBuilder model, bool workspacePresence = true) => ClinicalModel.Configure(model, workspacePresence);
 
-    public static void MapDoctorEndpoints(RouteGroupBuilder doctor) => DoctorClinicalEndpoints.Map(doctor);
+    public static void MapDoctorEndpoints(RouteGroupBuilder doctor)
+    {
+        DoctorClinicalEndpoints.Map(doctor);
+        DoctorRecentPatients.Map(doctor);
+        WorkspacePresenceEndpoints.MapDoctor(doctor);
+    }
 
-    public static void MapSalesEndpoints(RouteGroupBuilder sales) => SalesClinicalEndpoints.Map(sales);
+    public static void MapSalesEndpoints(RouteGroupBuilder sales)
+    {
+        SalesClinicalEndpoints.Map(sales);
+        WorkspacePresenceEndpoints.MapSales(sales);
+    }
 }

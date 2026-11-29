@@ -2,6 +2,7 @@ using Clinic.Modules.Clinical.Contracts;
 using Clinic.Modules.Configuration.Contracts;
 using Clinic.Modules.Patients.Contracts;
 using Clinic.Modules.Prescriptions.Domain;
+using Clinic.Modules.Prescriptions.Infrastructure;
 using Clinic.Modules.Staff.Contracts;
 using Clinic.SharedKernel.Errors;
 using Clinic.SharedKernel.Persistence;
@@ -18,13 +19,23 @@ namespace Clinic.Modules.Prescriptions.Features.Doctor;
 
 // Doctor audience: no patient contact data anywhere, including the print model (FR-RX-003).
 
-public sealed record MedicationItemInput(Guid? Id, string MedicationName, string? Dosage, string? Frequency, string? Duration, string? Instructions);
+/// <summary>
+/// One medicine. <c>CatalogCode</c> = a product of the effective catalog — built-in or clinic-added (<c>local:…</c>) — whose variant
+/// name must match; null = a legacy free-text item (kept readable and re-submittable; the builder now adds unlisted medicines to the
+/// clinic catalog instead).
+/// </summary>
+public sealed record MedicationItemInput(Guid? Id, string MedicationName, string? Dosage, string? Frequency, string? Duration, string? Instructions,
+    string? CatalogCode = null);
+
+/// <summary>«إضافة علاج غير موجود»: a reusable clinic medicine — category, name, pharmaceutical form and strength.</summary>
+public sealed record AddMedicineRequest(string Category, string Name, string Form, string Strength);
 
 public sealed record SavePrescriptionRequest(string? GeneralNotes, IReadOnlyList<MedicationItemInput> Items);
 
 public sealed record CorrectPrescriptionRequest(string? GeneralNotes, IReadOnlyList<MedicationItemInput> Items, string? Reason);
 
-public sealed record MedicationItemDto(Guid Id, int SortOrder, string MedicationName, string? Dosage, string? Frequency, string? Duration, string? Instructions);
+public sealed record MedicationItemDto(Guid Id, int SortOrder, string MedicationName, string? Dosage, string? Frequency, string? Duration, string? Instructions,
+    string? CatalogCode, bool IsCustom);
 
 public sealed record PrescriptionDoctorDto(Guid Id, string Name);
 
@@ -39,6 +50,17 @@ public sealed record PrescriptionDto(
 public sealed record PrescriptionPrintModel(
     string ClinicName, string ClinicContact, string PatientName, string PatientCode, AgeDisplay PatientAge, string DoctorName, string? DoctorSpecialty,
     DateTimeOffset Date, string? GeneralNotes, IReadOnlyList<MedicationItemDto> Medications);
+
+internal sealed class AddMedicineRequestValidator : AbstractValidator<AddMedicineRequest>
+{
+    public AddMedicineRequestValidator()
+    {
+        RuleFor(x => x.Category).NotEmpty().Must(c => MedicationCatalog.LocalCategories.Contains(c)).WithErrorCode(FieldErrorCodes.Invalid);
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(120);
+        RuleFor(x => x.Form).NotEmpty().Must(f => PrescriptionCatalog.Forms.All.Contains(f)).WithErrorCode(FieldErrorCodes.Invalid);
+        RuleFor(x => x.Strength).NotEmpty().MaximumLength(60);
+    }
+}
 
 internal sealed class SavePrescriptionRequestValidator : AbstractValidator<SavePrescriptionRequest>
 {
@@ -70,6 +92,7 @@ internal sealed class MedicationItemInputValidator : AbstractValidator<Medicatio
         RuleFor(x => x.Frequency).MaximumLength(200);
         RuleFor(x => x.Duration).MaximumLength(200);
         RuleFor(x => x.Instructions).MaximumLength(1000);
+        RuleFor(x => x.CatalogCode).MaximumLength(64);
     }
 }
 
@@ -78,6 +101,10 @@ internal static class PrescriptionEndpoints
 {
     public static void Map(RouteGroupBuilder doctor)
     {
+        doctor.MapGet("/prescription-catalog", async (MedicationCatalog catalog, CancellationToken ct) => Results.Ok(await catalog.DocumentAsync(ct)))
+            .RequirePermission(PermissionKeys.PrescriptionsWrite).Produces<PrescriptionCatalogDto>();
+        doctor.MapPost("/prescription-catalog/medicines", AddMedicineAsync).RequirePermission(PermissionKeys.PrescriptionsWrite)
+            .Produces<CatalogProductDto>(StatusCodes.Status201Created).Validate<AddMedicineRequest>();
         doctor.MapGet("/patients/{id:guid}/prescriptions", ListAsync).RequirePermission(PermissionKeys.PrescriptionsRead).Produces<List<PrescriptionDto>>();
         doctor.MapGet("/prescriptions/{id:guid}", GetAsync).RequirePermission(PermissionKeys.PrescriptionsRead).Produces<PrescriptionDto>();
         doctor.MapGet("/prescriptions/{id:guid}/print", PrintAsync).RequirePermission(PermissionKeys.PrescriptionsPrint).Produces<PrescriptionPrintModel>();
@@ -88,6 +115,10 @@ internal static class PrescriptionEndpoints
         doctor.MapPost("/prescriptions/{id:guid}/corrections", CorrectAsync).RequirePermission(PermissionKeys.PrescriptionsCorrectFinalized)
             .Produces<PrescriptionDto>().Validate<CorrectPrescriptionRequest>();
     }
+
+    /// <summary>Only prescribers (Prescriptions.Write) extend the clinic catalog; Sales / Reception never can.</summary>
+    private static async Task<IResult> AddMedicineAsync(AddMedicineRequest body, MedicationCatalog catalog, CancellationToken ct) =>
+        Results.Created("/api/doctor/prescription-catalog", await catalog.AddAsync(body, ct));
 
     private static async Task<IResult> ListAsync(Guid id, DbContext db, PrescriptionViews views, CancellationToken ct)
     {
@@ -118,7 +149,7 @@ internal static class PrescriptionEndpoints
     }
 
     private static async Task<IResult> CreateAsync(Guid visitId, SavePrescriptionRequest body, HttpResponse response, DbContext db,
-        PrescriptionAccess access, PrescriptionViews views, IAuditWriter audit, IClock clock, CancellationToken ct)
+        PrescriptionAccess access, PrescriptionViews views, MedicationCatalog catalog, IAuditWriter audit, IClock clock, CancellationToken ct)
     {
         var visit = await access.RequireWritableVisitAsync(visitId, ct);
         var prescription = new Prescription
@@ -126,6 +157,7 @@ internal static class PrescriptionEndpoints
             Id = Guid.CreateVersion7(), PatientId = visit.PatientId, DoctorId = visit.DoctorId, VisitId = visitId,
             GeneralNotes = Clean(body.GeneralNotes), CreatedAt = clock.UtcNow,
         };
+        await catalog.RequireValidItemsAsync(body.Items, ct);
         db.Set<Prescription>().Add(prescription);
         var order = 1;
         foreach (var item in body.Items)
@@ -142,7 +174,7 @@ internal static class PrescriptionEndpoints
 
     /// <summary>Editable Visit only; a finalized Visit's prescription is 404 here (use the correction route, FR-RX-001).</summary>
     private static async Task<IResult> UpdateAsync(Guid id, SavePrescriptionRequest body, HttpRequest request, HttpResponse response, DbContext db,
-        PrescriptionAccess access, PrescriptionViews views, IAuditWriter audit, IClock clock, CancellationToken ct)
+        PrescriptionAccess access, PrescriptionViews views, MedicationCatalog catalog, IAuditWriter audit, IClock clock, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var prescription = await LockAsync(db, id, ct) ?? throw AppException.NotFound();
@@ -154,7 +186,7 @@ internal static class PrescriptionEndpoints
 
         RequireIfMatch(request.Headers.IfMatch.ToString(), prescription.RowVersion);
         prescription.GeneralNotes = Clean(body.GeneralNotes);
-        await ReplaceItemsAsync(db, prescription.Id, body.Items, clock.UtcNow, ct);
+        await ReplaceItemsAsync(db, catalog, prescription.Id, body.Items, clock.UtcNow, ct);
         audit.Add(new AuditEvent("prescriptions.updated", "prescriptions.prescriptions", id.ToString(), IsRestricted: true));
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
@@ -169,7 +201,7 @@ internal static class PrescriptionEndpoints
     /// record (Prescription / PrescriptionItem) and an audit entry holding the previous version, flagged after_finalization.
     /// </summary>
     private static async Task<IResult> CorrectAsync(Guid id, CorrectPrescriptionRequest body, DbContext db, PrescriptionAccess access,
-        IClinicalVisitAccess clinical, PrescriptionViews views, IAuditWriter audit, IClock clock, CancellationToken ct)
+        IClinicalVisitAccess clinical, PrescriptionViews views, MedicationCatalog catalog, IAuditWriter audit, IClock clock, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var prescription = await LockAsync(db, id, ct) ?? throw AppException.NotFound();
@@ -206,7 +238,7 @@ internal static class PrescriptionEndpoints
         }
 
         prescription.GeneralNotes = notes;
-        await ReplaceItemsAsync(db, id, body.Items, clock.UtcNow, ct);
+        await ReplaceItemsAsync(db, catalog, id, body.Items, clock.UtcNow, ct);
         audit.Add(new AuditEvent("prescriptions.corrected", "prescriptions.prescriptions", id.ToString(), PreviousValue: previous,
             NewValue: new { after_finalization = true }, Reason: body.Reason, IsRestricted: true));
         await db.SaveChangesAsync(ct);
@@ -215,8 +247,10 @@ internal static class PrescriptionEndpoints
         return Results.Ok((await views.ProjectAsync([await db.Set<Prescription>().AsNoTracking().SingleAsync(p => p.Id == id, ct)], ct))[0]);
     }
 
-    private static async Task ReplaceItemsAsync(DbContext db, Guid prescriptionId, IReadOnlyList<MedicationItemInput> items, DateTimeOffset now, CancellationToken ct)
+    private static async Task ReplaceItemsAsync(DbContext db, MedicationCatalog catalog, Guid prescriptionId, IReadOnlyList<MedicationItemInput> items,
+        DateTimeOffset now, CancellationToken ct)
     {
+        await catalog.RequireValidItemsAsync(items, ct);
         var existing = await db.Set<PrescriptionItem>().Where(i => i.PrescriptionId == prescriptionId && i.RemovedAt == null).ToListAsync(ct);
         var keep = items.Where(i => i.Id is not null).Select(i => i.Id!.Value).ToHashSet();
         if (keep.Any(k => existing.All(e => e.Id != k)))
@@ -241,6 +275,7 @@ internal static class PrescriptionEndpoints
                 row.Frequency = Clean(input.Frequency);
                 row.Duration = Clean(input.Duration);
                 row.Instructions = Clean(input.Instructions);
+                row.CatalogCode = Clean(input.CatalogCode);
             }
             else
             {
@@ -251,12 +286,14 @@ internal static class PrescriptionEndpoints
 
     internal static async Task<IReadOnlyList<MedicationItemDto>> ActiveItemsAsync(DbContext db, Guid prescriptionId, CancellationToken ct) =>
         await db.Set<PrescriptionItem>().AsNoTracking().Where(i => i.PrescriptionId == prescriptionId && i.RemovedAt == null).OrderBy(i => i.SortOrder)
-            .Select(i => new MedicationItemDto(i.Id, i.SortOrder, i.MedicationName, i.Dosage, i.Frequency, i.Duration, i.Instructions)).ToListAsync(ct);
+            .Select(i => new MedicationItemDto(i.Id, i.SortOrder, i.MedicationName, i.Dosage, i.Frequency, i.Duration, i.Instructions, i.CatalogCode,
+                i.CatalogCode == null)).ToListAsync(ct);
 
     private static PrescriptionItem NewItem(Guid prescriptionId, int order, MedicationItemInput input) => new()
     {
         Id = Guid.CreateVersion7(), PrescriptionId = prescriptionId, SortOrder = order, MedicationName = input.MedicationName.Trim(),
         Dosage = Clean(input.Dosage), Frequency = Clean(input.Frequency), Duration = Clean(input.Duration), Instructions = Clean(input.Instructions),
+        CatalogCode = Clean(input.CatalogCode),
     };
 
     private static Task<Prescription?> LockAsync(DbContext db, Guid id, CancellationToken ct) =>

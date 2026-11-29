@@ -16,7 +16,7 @@ export const errorMessages: Record<string, string> = {
   rate_limited: 'محاولات كثيرة. يرجى الانتظار قليلاً ثم المحاولة.',
   method_not_allowed: 'هذا الإجراء غير مدعوم.',
   internal_error: 'حدث خطأ غير متوقع. يرجى المحاولة لاحقاً.',
-  // Task 3 — المواعيد والزيارات والوصفات والتحويلات والتقييمات
+  // Task 3 — المواعيد والزيارات وروشتة العلاج والتحويلات والتقييمات
   'availability.overlap': 'فترات الإتاحة متداخلة لنفس الطبيب.',
   'appointment.invalid_transition': 'لا يمكن تغيير حالة الموعد بهذا الشكل.',
   'appointment.already_rescheduled': 'تمت إعادة جدولة هذا الموعد مسبقاً.',
@@ -42,9 +42,13 @@ export const errorMessages: Record<string, string> = {
   'ortho.use_ortho_route': 'يتم تسجيل التقويم من نموذج التقويم.',
   'ortho.deposit_exceeds_effective_total': 'المقدم أكبر من إجمالي التقويم بعد الخصم.',
   'ortho.total_decrease_not_supported': 'تخفيض إجمالي التقويم غير مدعوم في هذا الإصدار.',
-  'fixed_lab.initial_required': 'يجب إدخال تكلفة المعمل الثابتة قبل إنهاء الزيارة.',
-  'fixed_lab.already_exists': 'تم إدخال تكلفة المعمل لهذه الحالة مسبقاً.',
+  'fixed_lab.initial_required': 'يجب إدخال مصاريف المعمل / مصاريف الزراعة قبل إنهاء الزيارة (اكتب 0 إذا لم توجد تكلفة).',
+  'fixed_lab.already_exists': 'تم إدخال مصاريف المعمل / الزراعة لهذه الحالة مسبقاً.',
   'fixed_lab.not_fixed_model': 'هذه الحالة لا تستخدم نموذج المعمل الثابت.',
+  'prescription.medicine_exists': 'هذا الدواء موجود بالفعل في قائمة الأدوية بنفس الشكل والتركيز؛ اختره من القائمة.',
+  'prescription.catalog_item_invalid': 'الدواء المختار غير موجود في قائمة الأدوية بهذا التركيز. اختره من القائمة أو أضفه كدواء غير موجود.',
+  'installment_plan.not_eligible': 'شهور التقسيط متاحة للتركيبات الثابتة والمتحركة فقط.',
+  'installment_plan.locked': 'لا يمكن تغيير شهور التقسيط بعد إنهاء الزيارة وتثبيت المستحق.',
   'correction.invalid': 'طلب التصحيح غير صالح.',
   'feedback.already_submitted': 'تم استلام التقييم لهذه الزيارة مسبقاً.',
   // Task 4 — المالية والتقويم والرواتب والمصروفات والحضور

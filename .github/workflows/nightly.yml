@@ -33,12 +33,28 @@ jobs:
       - run: dotnet build tests/Clinic.E2ETests -c Release
       - name: Playwright browser
         run: pwsh tests/Clinic.E2ETests/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
-      - name: Caddy (pinned release, checksum verified)
+      # Caddy publishes SHA-512 checksums (goreleaser `algorithm: sha512`), not SHA-256 — `sha256sum -c` cannot parse its
+      # 128-hex lines ("no properly formatted checksum lines found"). The digest is pinned here (taken from the release's
+      # caddy_2.10.2_checksums.txt and checked against the downloaded artifact) and must ALSO equal the release's published
+      # line, so a missing, malformed or different checksum fails the job.
+      - name: Caddy (pinned release, SHA-512 verified)
+        shell: bash
+        env:
+          CADDY_VERSION: "2.10.2"
+          CADDY_LINUX_AMD64_SHA512: "747df7ee74de188485157a383633a1a963fd9233b71fbb4a69ddcbcc589ce4e2cc82dacf5dbbe136cb51d17e14c59daeb5d9bc92487610b0f3b93680b2646546"
         run: |
-          curl -fsSL -o caddy.tgz https://github.com/caddyserver/caddy/releases/download/v2.10.2/caddy_2.10.2_linux_amd64.tar.gz
-          curl -fsSL -o caddy.txt https://github.com/caddyserver/caddy/releases/download/v2.10.2/caddy_2.10.2_checksums.txt
-          grep linux_amd64.tar.gz caddy.txt | sed 's/caddy_2.10.2_linux_amd64.tar.gz/caddy.tgz/' | sha256sum -c -
+          set -Eeuo pipefail
+          [[ "${CADDY_LINUX_AMD64_SHA512}" =~ ^[0-9a-f]{128}$ ]] || { echo "::error::pinned Caddy SHA-512 is missing or malformed"; exit 1; }
+          archive="caddy_${CADDY_VERSION}_linux_amd64.tar.gz"
+          base="https://github.com/caddyserver/caddy/releases/download/v${CADDY_VERSION}"
+          curl -fsSL --proto '=https' --tlsv1.2 -o caddy.tgz "${base}/${archive}"
+          curl -fsSL --proto '=https' --tlsv1.2 -o caddy_checksums.txt "${base}/caddy_${CADDY_VERSION}_checksums.txt"
+          published="$(awk -v f="${archive}" '$2 == f { print $1; n++ } END { if (n != 1) exit 1 }' caddy_checksums.txt)" \
+            || { echo "::error::expected exactly one published checksum line for ${archive}"; exit 1; }
+          [[ "${published}" == "${CADDY_LINUX_AMD64_SHA512}" ]] || { echo "::error::published Caddy checksum differs from the pinned SHA-512"; exit 1; }
+          printf '%s  caddy.tgz\n' "${CADDY_LINUX_AMD64_SHA512}" | sha512sum --check --strict -
           tar -xzf caddy.tgz caddy
+          ./caddy version
           echo "CLINIC_E2E_CADDY=$PWD/caddy" >> "$GITHUB_ENV"
       - name: E2E
         env: { CLINIC_E2E_BROWSER_CHANNEL: chromium, CLINIC_E2E_REQUIRED: "1" }
@@ -48,7 +64,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: sudo apt-get update -q && sudo apt-get install -yq age
+      # acl: deploy/local/grant-secret-access.sh gives each container's non-root UID read access to its own secret files.
+      - run: sudo apt-get update -q && sudo apt-get install -yq age acl
       - run: bash deploy/local/run-compose-smoke.sh
 
   zap-baseline:

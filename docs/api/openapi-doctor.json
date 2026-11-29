@@ -227,6 +227,37 @@
         }
       }
     },
+    "/api/doctor/today": {
+      "get": {
+        "tags": [
+          "DoctorScheduleEndpoints"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoctorTodayDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/doctor/today/stream": {
+      "get": {
+        "tags": [
+          "DoctorDayStream"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/doctor/schedule": {
       "get": {
         "tags": [
@@ -1013,6 +1044,161 @@
         }
       }
     },
+    "/api/doctor/patients/recent": {
+      "get": {
+        "tags": [
+          "DoctorRecentPatients"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfDoctorRecentPatientDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/doctor/workspace-presence/{patientId}": {
+      "put": {
+        "tags": [
+          "WorkspacePresenceEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/WorkspacePresenceRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/doctor/workspace-presence/{patientId}/close": {
+      "post": {
+        "tags": [
+          "WorkspacePresenceEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/doctor/prescription-catalog": {
+      "get": {
+        "tags": [
+          "Clinic.Api"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrescriptionCatalogDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/doctor/prescription-catalog/medicines": {
+      "post": {
+        "tags": [
+          "PrescriptionEndpoints"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddMedicineRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogProductDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/doctor/patients/{id}/prescriptions": {
       "get": {
         "tags": [
@@ -1362,36 +1548,14 @@
         }
       }
     },
-    "/api/doctor/me/work-items": {
+    "/api/doctor/installment-plans/{caseId}": {
       "get": {
         "tags": [
-          "DoctorFinanceEndpoints"
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/DoctorOwnWorkDto"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/doctor/me/work-items/{id}": {
-      "get": {
-        "tags": [
-          "DoctorFinanceEndpoints"
+          "InstallmentPlanEndpoints"
         ],
         "parameters": [
           {
-            "name": "id",
+            "name": "caseId",
             "in": "path",
             "required": true,
             "schema": {
@@ -1406,7 +1570,45 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DoctorOwnWorkDto"
+                  "$ref": "#/components/schemas/DoctorInstallmentPlanDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "InstallmentPlanEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "caseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetInstallmentPlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoctorInstallmentPlanDto"
                 }
               }
             }
@@ -1486,32 +1688,34 @@
           }
         }
       }
-    },
-    "/api/doctor/me/payroll": {
-      "get": {
-        "tags": [
-          "Clinic.Api"
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/DoctorPayrollDto"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
     }
   },
   "components": {
     "schemas": {
+      "AddMedicineRequest": {
+        "required": [
+          "category",
+          "name",
+          "form",
+          "strength"
+        ],
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "form": {
+            "type": "string"
+          },
+          "strength": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "AddTreatmentRequest": {
         "required": [
           "caseId",
@@ -1559,34 +1763,6 @@
                 "$ref": "#/components/schemas/JsonElement"
               }
             ]
-          }
-        },
-        "additionalProperties": false
-      },
-      "AdjustmentDto": {
-        "required": [
-          "kind",
-          "amount",
-          "reason",
-          "createdAt"
-        ],
-        "type": "object",
-        "properties": {
-          "kind": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "amount": {
-            "format": "double"
-          },
-          "reason": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
           }
         },
         "additionalProperties": false
@@ -1839,6 +2015,153 @@
         },
         "additionalProperties": false
       },
+      "CatalogCategoryDto": {
+        "required": [
+          "code",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CatalogChoicesDto": {
+        "required": [
+          "dosesByForm",
+          "frequencies",
+          "durations",
+          "instructions",
+          "instructionsByForm"
+        ],
+        "type": "object",
+        "properties": {
+          "dosesByForm": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "frequencies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "durations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "instructions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "instructionsByForm": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "CatalogProductDto": {
+        "required": [
+          "code",
+          "brand",
+          "generic",
+          "manufacturer",
+          "category",
+          "form",
+          "pediatric",
+          "variants",
+          "defaultDose",
+          "defaultFrequency",
+          "defaultDuration",
+          "suggestedInstructions"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "brand": {
+            "type": "string"
+          },
+          "generic": {
+            "type": "string"
+          },
+          "manufacturer": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "form": {
+            "type": "string"
+          },
+          "pediatric": {
+            "type": "boolean"
+          },
+          "variants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogVariantDto"
+            }
+          },
+          "defaultDose": {
+            "type": "string"
+          },
+          "defaultFrequency": {
+            "type": "string"
+          },
+          "defaultDuration": {
+            "type": "string"
+          },
+          "suggestedInstructions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "local": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "CatalogVariantDto": {
+        "required": [
+          "strength",
+          "displayName"
+        ],
+        "type": "object",
+        "properties": {
+          "strength": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "ClinicalDoctorRefDto": {
         "required": [
           "id",
@@ -2033,7 +2356,10 @@
         "type": "object",
         "properties": {
           "area": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "applianceType": {
             "type": [
@@ -2054,6 +2380,15 @@
               "string"
             ],
             "format": "int32"
+          },
+          "areas": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         },
         "additionalProperties": false
@@ -2190,99 +2525,37 @@
         },
         "additionalProperties": false
       },
-      "DoctorOwnWorkDto": {
+      "DoctorInstallmentPlanDto": {
         "required": [
-          "chargeId",
-          "workItemId",
           "treatmentCaseId",
-          "visitId",
-          "patient",
-          "procedureName",
-          "chargedAt",
-          "originalPrice",
-          "discount",
-          "finalPrice",
-          "collected",
-          "remaining",
-          "doctorPercentage",
-          "entitled",
-          "recognized",
-          "pendingEntitlement",
-          "clinicShare",
-          "lab",
-          "labModel",
-          "labCoveredSoFar",
-          "fixedLabAmount"
+          "months",
+          "locked",
+          "enteredAt"
         ],
         "type": "object",
         "properties": {
-          "chargeId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "workItemId": {
-            "type": "string",
-            "format": "uuid"
-          },
           "treatmentCaseId": {
             "type": "string",
             "format": "uuid"
           },
-          "visitId": {
-            "type": "string",
-            "format": "uuid"
+          "months": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           },
-          "patient": {
-            "$ref": "#/components/schemas/FinancePatientRef"
+          "locked": {
+            "type": "boolean"
           },
-          "procedureName": {
-            "type": "string"
-          },
-          "chargedAt": {
-            "type": "string",
+          "enteredAt": {
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "date-time"
-          },
-          "originalPrice": {
-            "format": "double"
-          },
-          "discount": {
-            "format": "double"
-          },
-          "finalPrice": {
-            "format": "double"
-          },
-          "collected": {
-            "format": "double"
-          },
-          "remaining": {
-            "format": "double"
-          },
-          "doctorPercentage": {
-            "format": "double"
-          },
-          "entitled": {
-            "format": "double"
-          },
-          "recognized": {
-            "format": "double"
-          },
-          "pendingEntitlement": {
-            "format": "double"
-          },
-          "clinicShare": {
-            "format": "double"
-          },
-          "lab": {
-            "format": "double"
-          },
-          "labModel": {
-            "type": "string"
-          },
-          "labCoveredSoFar": {
-            "format": "double"
-          },
-          "fixedLabAmount": {
-            "format": "double"
           }
         },
         "additionalProperties": false
@@ -2513,98 +2786,6 @@
         },
         "additionalProperties": false
       },
-      "DoctorPayrollDto": {
-        "required": [
-          "id",
-          "doctorId",
-          "doctorName",
-          "periodStart",
-          "periodEnd",
-          "revenueTotal",
-          "labTotal",
-          "doctorShareTotal",
-          "clinicShareTotal",
-          "adjustmentsTotal",
-          "finalAmount",
-          "status",
-          "finalizedAt",
-          "paidAt",
-          "itemCount",
-          "adjustments"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "doctorId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "doctorName": {
-            "type": "string"
-          },
-          "periodStart": {
-            "type": "string",
-            "format": "date"
-          },
-          "periodEnd": {
-            "type": "string",
-            "format": "date"
-          },
-          "revenueTotal": {
-            "format": "double"
-          },
-          "labTotal": {
-            "format": "double"
-          },
-          "doctorShareTotal": {
-            "format": "double"
-          },
-          "clinicShareTotal": {
-            "format": "double"
-          },
-          "adjustmentsTotal": {
-            "format": "double"
-          },
-          "finalAmount": {
-            "format": "double"
-          },
-          "status": {
-            "type": "string"
-          },
-          "finalizedAt": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
-          },
-          "paidAt": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
-          },
-          "itemCount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "adjustments": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AdjustmentDto"
-            }
-          }
-        },
-        "additionalProperties": false
-      },
       "DoctorQueueItemDto": {
         "required": [
           "appointmentId",
@@ -2641,6 +2822,61 @@
           "arrivedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "DoctorRecentPatientDto": {
+        "required": [
+          "id",
+          "patientCode",
+          "fullName",
+          "ageDisplay",
+          "lastVisitId",
+          "lastVisitAt",
+          "lastVisitStatus",
+          "lastTreatments",
+          "visitCount"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "patientCode": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "ageDisplay": {
+            "$ref": "#/components/schemas/AgeDisplay"
+          },
+          "lastVisitId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lastVisitAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastVisitStatus": {
+            "type": "string"
+          },
+          "lastTreatments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "visitCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         },
         "additionalProperties": false
@@ -2728,7 +2964,8 @@
           "weekStart",
           "published",
           "ranges",
-          "appointments"
+          "appointments",
+          "workingHours"
         ],
         "type": "object",
         "properties": {
@@ -2750,27 +2987,39 @@
             "items": {
               "$ref": "#/components/schemas/DoctorAppointmentDto"
             }
+          },
+          "workingHours": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkingHoursRangeDto"
+            }
           }
         },
         "additionalProperties": false
       },
-      "FinancePatientRef": {
+      "DoctorTodayDto": {
         "required": [
-          "id",
-          "patientCode",
-          "fullName"
+          "date",
+          "queue",
+          "appointments"
         ],
         "type": "object",
         "properties": {
-          "id": {
+          "date": {
             "type": "string",
-            "format": "uuid"
+            "format": "date"
           },
-          "patientCode": {
-            "type": "string"
+          "queue": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DoctorQueueItemDto"
+            }
           },
-          "fullName": {
-            "type": "string"
+          "appointments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DoctorAppointmentDto"
+            }
           }
         },
         "additionalProperties": false
@@ -2810,6 +3059,26 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "implantParts": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ImplantCostParts"
+              }
+            ]
+          },
+          "legacyImplantParts": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LegacyImplantCostParts"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -2855,6 +3124,29 @@
               "null",
               "string"
             ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "ImplantCostParts": {
+        "required": [
+          "crown",
+          "abutment",
+          "screw"
+        ],
+        "type": "object",
+        "properties": {
+          "crown": {
+            "format": "double"
+          },
+          "abutment": {
+            "format": "double"
+          },
+          "screw": {
+            "format": "double"
+          },
+          "total": {
+            "format": "double"
           }
         },
         "additionalProperties": false
@@ -2977,6 +3269,29 @@
         "additionalProperties": false
       },
       "JsonElement": {},
+      "LegacyImplantCostParts": {
+        "required": [
+          "implantFixture",
+          "accessories",
+          "tarboosh"
+        ],
+        "type": "object",
+        "properties": {
+          "implantFixture": {
+            "format": "double"
+          },
+          "accessories": {
+            "format": "double"
+          },
+          "tarboosh": {
+            "format": "double"
+          },
+          "total": {
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
       "MeasurementDto": {
         "required": [
           "id",
@@ -3025,7 +3340,9 @@
           "dosage",
           "frequency",
           "duration",
-          "instructions"
+          "instructions",
+          "catalogCode",
+          "isCustom"
         ],
         "type": "object",
         "properties": {
@@ -3067,6 +3384,15 @@
               "null",
               "string"
             ]
+          },
+          "catalogCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isCustom": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -3115,6 +3441,12 @@
               "null",
               "string"
             ]
+          },
+          "catalogCode": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "additionalProperties": false
@@ -3153,6 +3485,7 @@
         "required": [
           "treatmentCaseId",
           "area",
+          "areas",
           "applianceType",
           "terms",
           "chargeEstablished"
@@ -3165,6 +3498,12 @@
           },
           "area": {
             "type": "string"
+          },
+          "areas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "applianceType": {
             "type": [
@@ -3185,6 +3524,7 @@
         "required": [
           "treatmentCaseId",
           "area",
+          "areas",
           "applianceType",
           "terms",
           "chargeEstablished",
@@ -3212,6 +3552,12 @@
           },
           "area": {
             "type": "string"
+          },
+          "areas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "applianceType": {
             "type": [
@@ -3449,6 +3795,48 @@
         },
         "additionalProperties": false
       },
+      "PagedResultOfDoctorRecentPatientDto": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "totalCount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DoctorRecentPatientDto"
+            }
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "totalCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
       "PatientSearchRequest": {
         "required": [
           "query",
@@ -3543,6 +3931,32 @@
               "null",
               "string"
             ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "PrescriptionCatalogDto": {
+        "required": [
+          "categories",
+          "products",
+          "choices"
+        ],
+        "type": "object",
+        "properties": {
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogCategoryDto"
+            }
+          },
+          "products": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogProductDto"
+            }
+          },
+          "choices": {
+            "$ref": "#/components/schemas/CatalogChoicesDto"
           }
         },
         "additionalProperties": false
@@ -3767,6 +4181,27 @@
         "properties": {
           "amount": {
             "format": "double"
+          },
+          "crownAmount": {},
+          "abutmentAmount": {},
+          "screwAmount": {}
+        },
+        "additionalProperties": false
+      },
+      "SetInstallmentPlanRequest": {
+        "required": [
+          "months"
+        ],
+        "type": "object",
+        "properties": {
+          "months": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         },
         "additionalProperties": false
@@ -4103,6 +4538,49 @@
           }
         },
         "additionalProperties": false
+      },
+      "WorkingHoursRangeDto": {
+        "required": [
+          "weekday",
+          "start",
+          "end"
+        ],
+        "type": "object",
+        "properties": {
+          "weekday": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "start": {
+            "type": "string",
+            "format": "time"
+          },
+          "end": {
+            "type": "string",
+            "format": "time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "WorkspacePresenceRequest": {
+        "required": [
+          "visitId"
+        ],
+        "type": "object",
+        "properties": {
+          "visitId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false
       }
     }
   },
@@ -4114,7 +4592,19 @@
       "name": "DoctorScheduleEndpoints"
     },
     {
+      "name": "DoctorDayStream"
+    },
+    {
       "name": "DoctorClinicalEndpoints"
+    },
+    {
+      "name": "DoctorRecentPatients"
+    },
+    {
+      "name": "WorkspacePresenceEndpoints"
+    },
+    {
+      "name": "Clinic.Api"
     },
     {
       "name": "PrescriptionEndpoints"
@@ -4126,13 +4616,10 @@
       "name": "FinanceModule"
     },
     {
-      "name": "DoctorFinanceEndpoints"
+      "name": "InstallmentPlanEndpoints"
     },
     {
       "name": "DoctorReferralEndpoints"
-    },
-    {
-      "name": "Clinic.Api"
     }
   ]
 }

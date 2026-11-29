@@ -288,7 +288,8 @@ public sealed class VisitFlowTests(ApiFixture fixture)
         // The Doctor enters the initial Fixed Lab (store-only; 0 = explicit no lab cost); the Manager never can; then finalize succeeds.
         var caseId = implant.GetProperty("case").Id();
         await Http.ProblemAsync(await w.Manager.PostAsync($"/api/doctor/fixed-lab/{caseId}", new { amount = "500.00" }), HttpStatusCode.Forbidden);
-        await Http.JsonAsync(await w.DoctorClient.PostAsync($"/api/doctor/fixed-lab/{caseId}", new { amount = "500.00" }), HttpStatusCode.Created);
+        await Http.JsonAsync(await w.DoctorClient.PostAsync($"/api/doctor/fixed-lab/{caseId}",
+            new { crownAmount = "300.00", abutmentAmount = "50.00", screwAmount = "150.00" }), HttpStatusCode.Created); // 500 in all
         Assert.Equal("fixed_lab.already_exists", (await Http.ProblemAsync(
             await w.DoctorClient.PostAsync($"/api/doctor/fixed-lab/{caseId}", new { amount = "600.00" }), HttpStatusCode.Conflict)).Code());
         await Task3.FinalizeAsync(w.DoctorClient, visit.Id());

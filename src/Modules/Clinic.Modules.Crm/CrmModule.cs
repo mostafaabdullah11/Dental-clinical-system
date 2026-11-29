@@ -2,6 +2,7 @@ using Clinic.Modules.Clinical.Contracts;
 using Clinic.Modules.Crm.Contracts;
 using Clinic.Modules.Crm.Features;
 using Clinic.Modules.Crm.Features.Manager;
+using Clinic.Modules.Crm.Features.Moderator;
 using Clinic.Modules.Crm.Features.Referrals;
 using Clinic.Modules.Crm.Features.Sales;
 using Clinic.Modules.Crm.Infrastructure;
@@ -24,6 +25,7 @@ public static class CrmModule
         services.AddScoped<CrmViews>();
         services.AddScoped<OwnerResolver>();
         services.AddScoped<ResponsibilityWriter>();
+        services.AddScoped<LeadNotices>();
         services.AddCrmJobs();
         services.AddScoped<IPatientTimelineSource, CrmTimelineSource>();
         services.AddScoped<SalesReferralViews>();
@@ -47,7 +49,7 @@ public static class CrmModule
         return services;
     }
 
-    public static void ConfigureModel(ModelBuilder model) => CrmModel.Configure(model);
+    public static void ConfigureModel(ModelBuilder model, bool leadContacts = true) => CrmModel.Configure(model, leadContacts);
 
     public static void MapSalesEndpoints(RouteGroupBuilder sales)
     {
@@ -58,4 +60,6 @@ public static class CrmModule
     public static void MapDoctorEndpoints(RouteGroupBuilder doctor) => DoctorReferralEndpoints.Map(doctor);
 
     public static void MapManagerEndpoints(RouteGroupBuilder manager) => ManagerCrmEndpoints.Map(manager);
+
+    public static void MapModeratorEndpoints(RouteGroupBuilder moderator) => ModeratorIntakeEndpoints.Map(moderator);
 }

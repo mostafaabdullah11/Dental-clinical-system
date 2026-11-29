@@ -15,12 +15,14 @@ public static class PrescriptionsModule
     {
         services.AddScoped<PrescriptionAccess>();
         services.AddScoped<PrescriptionViews>();
+        services.AddScoped<MedicationCatalog>();
         services.AddScoped<IPatientTimelineSource, PrescriptionTimelineSource>();
         services.AddValidatorsFromAssemblyContaining<SavePrescriptionRequestValidator>(includeInternalTypes: true);
         return services;
     }
 
-    public static void ConfigureModel(ModelBuilder model) => PrescriptionsModel.Configure(model);
+    public static void ConfigureModel(ModelBuilder model, bool catalog = true, bool localCatalog = true) =>
+        PrescriptionsModel.Configure(model, catalog, localCatalog);
 
     public static void MapDoctorEndpoints(RouteGroupBuilder doctor) => PrescriptionEndpoints.Map(doctor);
 }

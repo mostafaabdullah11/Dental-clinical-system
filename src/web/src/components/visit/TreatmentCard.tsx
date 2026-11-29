@@ -1,21 +1,38 @@
 import { useEffect, useState } from 'react';
 import { ApiError, api } from '../../api/client';
 import {
-  caseStatusLabels, label, stepLabels,
-  type CaseSummary, type FixedLab, type OrthoCase, type TreatmentRecord, type VisitDetail,
+  caseStatusLabels, detailLabel, label, orthoAreasOf, stepLabels,
+  type CaseSummary, type FixedLab, type NamedRef, type OrthoCase, type TreatmentRecord, type VisitDetail,
 } from '../../api/task3';
-import { isDecimalText, toTwoDecimals } from '../../lib/decimal';
+import type { DoctorInstallmentPlan } from '../../api/task4';
+import { useAuth } from '../../auth/AuthContext';
+import { isDecimalText, monthlyAmount, subtractMoney, toTwoDecimals } from '../../lib/decimal';
+import { costLabel, installmentProcedures, multiVisitProcedures } from '../../lib/procedures';
+import { formatClinicDateTime } from '../../lib/time';
+import { useLoad } from '../../lib/useLoad';
 import { ErrorBanner } from '../Form';
+import { Badge } from '../ui';
+import { DatePicker } from '../ui/DatePicker';
+import { ToggleChip } from './AddTreatmentPanel';
 import { DiscountEditor } from './DiscountEditor';
+import { caseWhere } from '../../lib/teeth';
+import { formatDisplayDate } from '../../lib/calendar';
+import { canalProblem, canalRequest, canalRows, type CanalRow } from '../../lib/canals';
+import { emptyImplantCosts, implantCostBody, implantCostProblem, implantPartsText, rootCanalSteps } from '../../lib/treatmentDraft';
+import { formatMoney } from '../../lib/decimal';
+import { ImplantCostFields } from './ImplantCostFields';
+import { CanalEditor } from './CanalEditor';
 
 const invalid = () => new ApiError(400, 'validation_failed');
 
 /** One treatment record of the Visit: case details, steps, canals, implant, own pricing and the Fixed Lab entry. */
-export function TreatmentCard({ visit, record, onChanged, reload }: {
+export function TreatmentCard({ visit, record, onChanged, reload, onCaseDataSaved }: {
   visit: VisitDetail;
   record: TreatmentRecord;
   onChanged: (v: VisitDetail) => void;
   reload: () => Promise<void>;
+  /** Lab cost or installment months saved (they live outside the Visit DTO): the Visit summary refreshes. */
+  onCaseDataSaved?: () => void;
 }) {
   const c = record.case;
   const editable = visit.canEdit && record.doctor.id === visit.doctor.id;
@@ -30,25 +47,28 @@ export function TreatmentCard({ visit, record, onChanged, reload }: {
     }
   }
 
+  const where = caseWhere(c.teeth, c.area);
   return (
-    <div className="card treatment">
-      <h3>
-        {c.procedureName}
-        {c.teeth.length > 0 && ` — الأسنان: ${c.teeth.join('، ')}`}
-      </h3>
+    <article className="card treatment" id={`work-${record.recordId}`}>
+      <header className="treatment-head">
+        <div>
+          <h3>{c.procedureName}</h3>
+          <div className="chips">
+            {where && <span className="chip strong">{where}</span>}
+            {Object.entries(c.details ?? {}).map(([k, v]) => (
+              <span key={k} className="chip" title={label(k)}>
+                {detailLabel(v)}
+              </span>
+            ))}
+            {!record.startedInThisVisit && <span className="chip info">متابعة حالة بدأت سابقاً</span>}
+          </div>
+        </div>
+        <Badge tone={c.status === 'Completed' ? 'success' : c.status === 'Cancelled' ? 'neutral' : 'info'}>{caseStatusLabels[c.status]}</Badge>
+      </header>
       <p className="hint">
-        الحالة: {caseStatusLabels[c.status]} — بدأها: {c.startedBy.name} — نموذج المعمل: {c.labModel === 'Fixed' ? 'ثابت' : 'عام'}
-        {!record.startedInThisVisit && ' — متابعة لحالة بدأت في زيارة سابقة'}
+        بدأها: {c.startedBy.name}
+        {record.doctor.id !== visit.doctor.id && ` — سجّل هذا العمل: ${record.doctor.name}`}
       </p>
-      {Object.keys(c.details ?? {}).length > 0 && (
-        <ul className="details">
-          {Object.entries(c.details).map(([k, v]) => (
-            <li key={k}>
-              {label(k)}: {label(v)}
-            </li>
-          ))}
-        </ul>
-      )}
       <ErrorBanner error={error} />
 
       {editable && <CaseStatus visitId={visit.id} caseRow={c} onChanged={onChanged} />}
@@ -64,10 +84,117 @@ export function TreatmentCard({ visit, record, onChanged, reload }: {
       {editable && <Pricing record={record} onChanged={onChanged} reload={reload} />}
       {!editable && record.ownPricing && (
         <p>
-          السعر: {record.ownPricing.price} ج.م — الخصم: {record.ownPricing.discount} ج.م
+          السعر: {record.ownPricing.price} ج.م — الخصم: {record.ownPricing.discount} ج.م — الإجمالي:{' '}
+          {subtractMoney(record.ownPricing.price, record.ownPricing.discount)} ج.م
         </p>
       )}
-      {c.labModel === 'Fixed' && record.ownPricing && <FixedLabEntry caseId={c.id} editable={visit.canEdit} />}
+      {installmentProcedures.includes(c.procedureCode) && record.ownPricing && (
+        <InstallmentMonths caseId={c.id} editable={editable} total={subtractMoney(record.ownPricing.price, record.ownPricing.discount)} onSaved={onCaseDataSaved} />
+      )}
+      {c.labModel === 'Fixed' && record.ownPricing && (
+        <FixedLabEntry caseId={c.id} title={costLabel(c.procedureCode)} implant={c.procedureCode === 'Implant'} editable={visit.canEdit} onSaved={onCaseDataSaved} />
+      )}
+      {multiVisitProcedures.includes(c.procedureCode) && <CaseJourney caseId={c.id} visitId={visit.id} />}
+    </article>
+  );
+}
+
+interface CaseDetail {
+  visits: { visitId: string; recordId: string; doctor: NamedRef; startedAt: string; visitStatus: string }[];
+}
+
+/** Visit ≠ Case: the Visits this case has spanned so far (derived from the existing records; no stage is stored). */
+function CaseJourney({ caseId, visitId }: { caseId: string; visitId: string }) {
+  const { me } = useAuth();
+  const { data } = useLoad<CaseDetail>(`/api/doctor/treatment-cases/${caseId}`);
+  if (!data || data.visits.length === 0) {
+    return null;
+  }
+  return (
+    <div className="subsection case-journey">
+      <h4>مسار الحالة</h4>
+      <ol>
+        {data.visits.map((v, i) => (
+          <li key={v.recordId} className={v.visitId === visitId ? 'current' : undefined}>
+            <span>زيارة {i + 1}</span>
+            <span className="hint">
+              {formatClinicDateTime(v.startedAt, me?.clinicTimezone)} — {v.doctor.name}
+              {v.visitId === visitId ? ' (هذه الزيارة)' : ''}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/**
+ * Owner decision 2026-10-31: the Doctor enters the prosthetic case's installment months (optional) before the case's first charge.
+ * Reception later sees the resulting monthly plan to collect; it is computed from the patient total, never from the lab cost.
+ */
+function InstallmentMonths({ caseId, editable, total, onSaved }: { caseId: string; editable: boolean; total: string; onSaved?: () => void }) {
+  const [plan, setPlan] = useState<DoctorInstallmentPlan | null>(null);
+  const [months, setMonths] = useState('');
+  const [error, setError] = useState<unknown>(null);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    api.get<DoctorInstallmentPlan>(`/api/doctor/installment-plans/${caseId}`).then((p) => {
+      setPlan(p);
+      setMonths(p.months ? String(p.months) : '');
+    }, setError);
+  }, [caseId]);
+
+  async function save(value: number | null) {
+    setError(null);
+    setSaved(false);
+    try {
+      const p = await api.put<DoctorInstallmentPlan>(`/api/doctor/installment-plans/${caseId}`, { months: value });
+      setPlan(p);
+      setMonths(p.months ? String(p.months) : '');
+      setSaved(true);
+      onSaved?.();
+    } catch (e) {
+      setError(e);
+    }
+  }
+
+  const count = Number(months);
+  const valid = /^\d{1,3}$/.test(months) && count >= 1 && count <= 120;
+  const preview = valid ? monthlyAmount(total, count) : null;
+
+  return (
+    <div className="subsection installment-box">
+      <h4>التقسيط للمريض</h4>
+      {plan?.locked || !editable ? (
+        <p>
+          {plan?.months ? `عدد شهور التقسيط: ${plan.months} — القسط الشهري ≈ ${monthlyAmount(total, plan.months)} ج.م` : 'بدون تقسيط.'}
+          {plan?.locked && <span className="hint"> (ثابتة بعد إنهاء الزيارة)</span>}
+        </p>
+      ) : (
+        <div className="inline wrap">
+          <label className="field">
+            <span>عدد شهور التقسيط (اختياري)</span>
+            <input type="number" min={1} max={120} value={months} onChange={(e) => setMonths(e.target.value)} placeholder="بدون تقسيط" className="short" />
+          </label>
+          <button type="button" className="secondary" disabled={!valid || count === plan?.months} onClick={() => void save(count)}>
+            حفظ الشهور
+          </button>
+          {plan?.months && (
+            <button type="button" className="link" onClick={() => void save(null)}>
+              إلغاء التقسيط
+            </button>
+          )}
+          {preview && (
+            <span className="total-preview">
+              القسط الشهري ≈ <strong>{preview}</strong> ج.م
+            </span>
+          )}
+        </div>
+      )}
+      <p className="hint">يراه الاستقبال للتحصيل بعد إنهاء الزيارة. يُحسب من إجمالي المريض فقط ولا علاقة له بمصاريف المعمل.</p>
+      {saved && <div className="ok">تم حفظ شهور التقسيط.</div>}
+      <ErrorBanner error={error} />
     </div>
   );
 }
@@ -106,21 +233,7 @@ function RootCanal({ visit, record, editable, run }: {
   run: (action: () => Promise<VisitDetail>) => Promise<void>;
 }) {
   const caseId = record.case.id;
-  const latest = new Map<number, string>();
-  record.measurements.forEach((m) => latest.set(m.canalNumber, m.lengthMm));
-  const [canals, setCanals] = useState<{ canalNumber: number; lengthMm: string }[]>(
-    [...latest.entries()].map(([canalNumber, lengthMm]) => ({ canalNumber, lengthMm })),
-  );
-  const hasPostAndCore = record.steps.some((s) => s.stepCode === 'PostAndCore');
   const complete = (code: string) => run(() => api.post<VisitDetail>(`/api/doctor/visits/${visit.id}/cases/${caseId}/steps/${code}/complete`));
-
-  function saveCanals() {
-    if (canals.some((c) => c.canalNumber < 1 || c.canalNumber > 5 || !isDecimalText(c.lengthMm))) {
-      return run(() => Promise.reject(invalid()));
-    }
-    return run(() => api.put<VisitDetail>(`/api/doctor/visits/${visit.id}/cases/${caseId}/canal-measurements`,
-      { canals: canals.map((c) => ({ canalNumber: c.canalNumber, lengthMm: toTwoDecimals(c.lengthMm) })) }));
-  }
 
   return (
     <div className="subsection">
@@ -128,8 +241,8 @@ function RootCanal({ visit, record, editable, run }: {
       <ul>
         {record.steps.map((s) => (
           <li key={s.id}>
-            {stepLabels[s.stepCode] ?? s.stepCode}: {s.status === 'Completed' ? `تمت (${s.completedBy?.name ?? ''})` : 'لم تتم'}
-            {editable && s.status === 'Pending' && (
+            {stepLabels[s.stepCode] ?? s.stepCode}: {s.status === 'Completed' ? `تمت (${s.completedBy?.name ?? ''})` : 'لم تتم'}{' '}
+            {editable && s.status === 'Pending' && rootCanalSteps.includes(s.stepCode) && (
               <button type="button" className="link" onClick={() => void complete(s.stepCode)}>
                 إتمام
               </button>
@@ -137,47 +250,54 @@ function RootCanal({ visit, record, editable, run }: {
           </li>
         ))}
       </ul>
-      {editable && !hasPostAndCore && (
-        <button type="button" className="secondary" onClick={() => void complete('PostAndCore')}>
-          إضافة وإتمام الوتد والقلب
-        </button>
-      )}
       {!editable && visit.isOwn && visit.status === 'Finalized' && <RootCanalCorrections visit={visit} record={record} run={run} />}
-      <h4>أطوال القنوات (مم)</h4>
-      {record.measurements.length > 0 && (
-        <p className="hint">
-          السجل: {record.measurements.map((m) => `قناة ${m.canalNumber}: ${m.lengthMm}`).join('، ')}
-        </p>
+      <CanalLengths visit={visit} record={record} editable={editable} run={run} />
+    </div>
+  );
+}
+
+/**
+ * «قياسات القنوات» (Owner decision 2026-11-01): canals are just numbered قناة 1 … قناة 5, each with its working length in mm — no
+ * anatomical names, no final file size. New canals can be added (up to five) and removed before saving; a saved canal stays as
+ * clinical history and only its length can be changed.
+ */
+function CanalLengths({ visit, record, editable, run }: {
+  visit: VisitDetail;
+  record: TreatmentRecord;
+  editable: boolean;
+  run: (action: () => Promise<VisitDetail>) => Promise<void>;
+}) {
+  const [rows, setRows] = useState<CanalRow[]>(() => canalRows(record.measurements));
+  const [problem, setProblem] = useState<string | null>(null);
+
+  useEffect(() => {
+    setRows(canalRows(record.measurements));
+  }, [record.measurements]);
+
+  function save() {
+    const blocking = canalProblem(rows);
+    setProblem(blocking);
+    if (!blocking) {
+      void run(() => api.put<VisitDetail>(`/api/doctor/visits/${visit.id}/cases/${record.case.id}/canal-measurements`, canalRequest(rows)));
+    }
+  }
+
+  return (
+    <>
+      <CanalEditor rows={rows} onRows={setRows} editable={editable} />
+      {problem && (
+        <div className="error" role="alert">
+          {problem}
+        </div>
       )}
       {editable && (
-        <>
-          {canals.map((c, i) => (
-            <div key={i} className="inline">
-              <select value={c.canalNumber} onChange={(e) => setCanals(canals.map((x, j) => (j === i ? { ...x, canalNumber: Number(e.target.value) } : x)))}>
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <option key={n} value={n}>
-                    قناة {n}
-                  </option>
-                ))}
-              </select>
-              <input inputMode="decimal" value={c.lengthMm} onChange={(e) => setCanals(canals.map((x, j) => (j === i ? { ...x, lengthMm: e.target.value } : x)))} />
-              <button type="button" className="link danger" onClick={() => setCanals(canals.filter((_, j) => j !== i))}>
-                حذف
-              </button>
-            </div>
-          ))}
-          <div className="actions">
-            <button type="button" className="secondary" disabled={canals.length >= 5}
-              onClick={() => setCanals([...canals, { canalNumber: canals.length + 1, lengthMm: '' }])}>
-              إضافة قناة
-            </button>
-            <button type="button" onClick={() => void saveCanals()} disabled={canals.length === 0}>
-              حفظ القياسات
-            </button>
-          </div>
-        </>
+        <div className="canal-actions">
+          <button type="button" onClick={save} disabled={rows.length === 0}>
+            حفظ القياسات
+          </button>
+        </div>
       )}
-    </div>
+    </>
   );
 }
 
@@ -243,29 +363,32 @@ function ImplantForm({ visitId, record, editable, run }: {
   if (!editable) {
     return current ? (
       <p>
-        طعم عظمي: {current.hasBoneGraft ? 'نعم' : 'لا'} — غشاء: {current.hasMembrane ? 'نعم' : 'لا'} — مدة الالتئام: {current.healingMonths} شهر
+        زرعة عظم: {current.hasBoneGraft ? 'نعم' : 'لا'} — غشاء: {current.hasMembrane ? 'نعم' : 'لا'}
+        {current.procedureDate ? ` — تاريخ الإجراء: ${formatDisplayDate(current.procedureDate)}` : ''} — مدة الالتئام: {current.healingMonths} شهر
       </p>
     ) : null;
   }
 
   return (
-    <div className="subsection inline wrap">
-      <label className="checkbox">
-        <input type="checkbox" checked={boneGraft} onChange={(e) => setBoneGraft(e.target.checked)} /> طعم عظمي
-      </label>
-      <label className="checkbox">
-        <input type="checkbox" checked={membrane} onChange={(e) => setMembrane(e.target.checked)} /> غشاء
-      </label>
-      <label className="field">
+    <div className="subsection detail-grid implant-grid">
+      <div className="field">
+        <span>إضافات الزراعة</span>
+        <div className="toggle-row">
+          <ToggleChip label="زرعة عظم" checked={boneGraft} onChange={setBoneGraft} />
+          <ToggleChip label="غشاء" checked={membrane} onChange={setMembrane} />
+        </div>
+      </div>
+      <div className="field">
         <span>تاريخ الإجراء</span>
-        <input type="date" value={procedureDate} onChange={(e) => setProcedureDate(e.target.value)} />
-      </label>
+        <DatePicker value={procedureDate} onChange={setProcedureDate} ariaLabel="تاريخ الإجراء" />
+      </div>
       <label className="field">
         <span>مدة الالتئام (1–6 أشهر)</span>
         <input type="number" min={1} max={6} value={healing} onChange={(e) => setHealing(e.target.value)} />
       </label>
       <button
         type="button"
+        className="secondary align-end"
         onClick={() => void run(() => api.put<VisitDetail>(`/api/doctor/visits/${visitId}/cases/${record.case.id}/implant`, {
           hasBoneGraft: boneGraft, hasMembrane: membrane, procedureDate: procedureDate || null, healingMonths: Number(healing),
         }))}
@@ -320,10 +443,19 @@ function Pricing({ record, onChanged, reload }: { record: TreatmentRecord; onCha
   );
 }
 
-/** FR-LAB-001 (Task 3 part): the Doctor's initial Fixed Lab amount, entered once; 0 = explicitly no lab cost. */
-function FixedLabEntry({ caseId, editable }: { caseId: string; editable: boolean }) {
+/**
+ * FR-LAB-001 and Owner decisions 2026-11-13 / 2026-11-21: the internal cost of a Fixed-Lab case, shown to the Doctor as «مصاريف معمل» /
+ * «مصاريف زراعة». Entered once and explicitly — required before the Visit can be finalized; 0 is typed when there is no cost.
+ */
+/**
+ * The case's internal cost on its treatment card: «مصاريف معمل» (one amount) for prosthetics; Owner decision 2026-11-21: «مصاريف زراعة» as
+ * its three parts for an Implant. Entered once by the Doctor; the Manager revises it later (audited revisions).
+ */
+function FixedLabEntry({ caseId, title, implant, editable, onSaved }: { caseId: string; title: string; implant: boolean; editable: boolean; onSaved?: () => void }) {
   const [lab, setLab] = useState<FixedLab | null>(null);
   const [amount, setAmount] = useState('');
+  const [parts, setParts] = useState(emptyImplantCosts);
+  const [problem, setProblem] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
 
   useEffect(() => {
@@ -332,32 +464,55 @@ function FixedLabEntry({ caseId, editable }: { caseId: string; editable: boolean
 
   async function save() {
     setError(null);
-    if (!isDecimalText(amount)) {
+    setProblem(null);
+    if (implant) {
+      const found = implantCostProblem(parts);
+      if (found) {
+        setProblem(found);
+        return;
+      }
+    } else if (!isDecimalText(amount)) {
       setError(invalid());
       return;
     }
     try {
-      setLab(await api.post<FixedLab>(`/api/doctor/fixed-lab/${caseId}`, { amount: toTwoDecimals(amount) }));
+      setLab(await api.post<FixedLab>(`/api/doctor/fixed-lab/${caseId}`, implant ? implantCostBody(parts) : { amount: toTwoDecimals(amount) }));
+      onSaved?.();
     } catch (e) {
       setError(e);
     }
   }
 
   return (
-    <div className="subsection">
-      <h4>تكلفة المعمل (نموذج ثابت)</h4>
+    <div className="subsection internal-box">
+      <h4>
+        {title} <span className="badge tone-warning">داخلية — لا تظهر للمريض</span>
+      </h4>
       {lab?.entered ? (
-        <p>تم الإدخال: {lab.currentAmount} ج.م</p>
+        <p>
+          تم الإدخال: {formatMoney(lab.currentAmount)} ج.م
+          {implantPartsText(lab.implantParts, lab.legacyImplantParts) && (
+            <span className="muted"> — {implantPartsText(lab.implantParts, lab.legacyImplantParts)}</span>
+          )}
+        </p>
+      ) : editable && implant ? (
+        <div>
+          <ImplantCostFields costs={parts} onChange={(next) => { setParts(next); setProblem(null); }} />
+          {problem && <small className="field-error">{problem}</small>}
+          <button type="button" className="secondary" onClick={() => void save()}>
+            حفظ {title}
+          </button>
+        </div>
       ) : editable ? (
         <div className="inline">
-          <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0 = لا توجد تكلفة معمل" />
+          <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="اكتب التكلفة" aria-label={title} aria-required="true" />
           <button type="button" className="secondary" onClick={() => void save()}>
-            حفظ تكلفة المعمل
+            حفظ {title}
           </button>
-          <span className="hint">مطلوبة قبل إنهاء الزيارة.</span>
+          <span className="hint">مطلوبة قبل إنهاء الزيارة — اكتب 0 إذا لم توجد تكلفة. يعدّلها المدير لاحقاً عند الحاجة.</span>
         </div>
       ) : (
-        <p className="hint">لم تُدخل.</p>
+        <p className="hint">لم تُدخل بعد — مطلوبة قبل إنهاء الزيارة.</p>
       )}
       <ErrorBanner error={error} />
     </div>
@@ -374,10 +529,10 @@ function OrthoTerms({ caseId }: { caseId: string }) {
   }
   return (
     <p>
-      {label(ortho.area)}
+      {orthoAreasOf(ortho).map(label).join(' + ')}
       {ortho.applianceType ? ` (${ortho.applianceType})` : ''} — الإجمالي: {ortho.terms.grossTotalPrice} ج.م — المقدم: {ortho.terms.depositAmount} ج.م — عدد الأشهر:{' '}
       {ortho.terms.numberOfMonths}
-      <span className="hint"> — تُنشأ الأقساط عند إنهاء الزيارة (المرحلة الرابعة).</span>
+      <span className="hint"> — حالة واحدة بإجمالي واحد؛ تُنشأ الأقساط عند إنهاء الزيارة.</span>
     </p>
   );
 }

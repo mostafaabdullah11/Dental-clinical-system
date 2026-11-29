@@ -272,20 +272,6 @@ internal static class PayrollEndpoints
         });
     }
 
-    public static void MapDoctor(RouteGroupBuilder doctor) =>
-        doctor.MapGet("/me/payroll", async (ICurrentStaff staff, DbContext db, PayrollViews views, CancellationToken ct) =>
-        {
-            var own = await staff.DoctorIdAsync(ct) ?? throw AppException.NotFound();
-            return Results.Ok(await views.DoctorAsync(db.Set<DoctorPayroll>().Where(p => p.DoctorId == own), ct));
-        }).RequirePermission(PermissionKeys.PayrollDoctorReadOwn).Produces<List<DoctorPayrollDto>>();
-
-    public static void MapSales(RouteGroupBuilder sales) =>
-        sales.MapGet("/me/payroll", async (ICurrentStaff staff, DbContext db, PayrollViews views, CancellationToken ct) =>
-        {
-            var own = await staff.SalesEmployeeIdAsync(ct) ?? throw AppException.NotFound();
-            return Results.Ok(await views.SalesAsync(db.Set<SalesPayroll>().Where(p => p.SalesEmployeeId == own), ct));
-        }).RequirePermission(PermissionKeys.PayrollSalesReadOwn).Produces<List<SalesPayrollDto>>();
-
     private static DateOnly? Month(string? month) =>
         month is not null && DateOnly.TryParseExact(month + "-01", "yyyy-MM-dd", out var m) ? m : null;
 

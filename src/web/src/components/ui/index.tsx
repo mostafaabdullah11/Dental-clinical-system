@@ -2,7 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import { messageFor } from '../../api/messages';
+import { formatMoney } from '../../lib/decimal';
 import { appointmentStatusLabels, type AppointmentStatus } from '../../api/task3';
+import { Logo } from '../brand/Logo';
 import { Icon, type IconName } from './Icon';
 
 export { Icon, type IconName };
@@ -37,7 +39,7 @@ export function PageHeader({ title, lead, crumbs, actions }: { title: string; le
 
 export type Tone = 'info' | 'success' | 'warning' | 'danger' | 'neutral';
 
-/** A KPI tile; becomes a link when `to` is given (quick navigation). */
+/** A KPI tile; becomes a link when `to` is given (quick navigation). An amount in ج.م is shown grouped by thousands. */
 export function StatCard({ label, value, unit, hint, icon, tone, to }: {
   label: string;
   value: ReactNode;
@@ -57,7 +59,7 @@ export function StatCard({ label, value, unit, hint, icon, tone, to }: {
       <span>
         <span className="stat-label">{label}</span>
         <span className="stat-value">
-          {value}
+          {unit === 'ج.م' && typeof value === 'string' ? formatMoney(value) : value}
           {unit && <small>{unit}</small>}
         </span>
         {hint && <span className="stat-hint">{hint}</span>}
@@ -97,12 +99,17 @@ export function Section({ title, sub, actions, children, pad }: { title: string;
   );
 }
 
-export function EmptyState({ title, hint, icon = 'inbox' }: { title: string; hint?: string; icon?: IconName }) {
+/** `brand` shows the clinic's tooth mark instead of an icon — kept for the few main empty screens (the Doctor's queue, the patient lists). */
+export function EmptyState({ title, hint, icon = 'inbox', brand }: { title: string; hint?: string; icon?: IconName; brand?: boolean }) {
   return (
     <div className="empty">
-      <span className="empty-icon">
-        <Icon name={icon} />
-      </span>
+      {brand ? (
+        <Logo variant="mark" className="empty-mark" />
+      ) : (
+        <span className="empty-icon">
+          <Icon name={icon} />
+        </span>
+      )}
       <strong>{title}</strong>
       {hint && <span>{hint}</span>}
     </div>

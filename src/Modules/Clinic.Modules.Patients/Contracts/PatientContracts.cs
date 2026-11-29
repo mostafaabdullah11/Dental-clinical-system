@@ -91,6 +91,38 @@ public interface IPatientDirectory
 
 public sealed record PatientClinicalRef(Guid Id, string PatientCode, string FullName, AgeDisplay AgeDisplay);
 
+/// <summary>
+/// When a patient first genuinely came to the clinic (Owner decision 2026-11-13: Sales commission on a Lead-sourced patient needs
+/// it). Presence is a recorded, non-voided Arrival or a finalized Visit — a booking, a confirmation or a No Show is never presence.
+/// Port implemented by Clinical (it combines Scheduling's arrivals with its own finalized Visits); it returns times only.
+/// </summary>
+public interface IPatientPresenceSource
+{
+    /// <summary>The earliest presence of each patient that has one (a patient who never came is absent).</summary>
+    Task<IReadOnlyDictionary<Guid, DateTimeOffset>> FirstPresenceAsync(IEnumerable<Guid> patientIds, CancellationToken cancellationToken);
+
+    /// <summary>Patients whose first presence falls in [from, to).</summary>
+    Task<IReadOnlyList<Guid>> FirstPresentBetweenAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Which Sales / Reception users an event concerns (Owner decision 2026-11-13: notifications are targeted, never broadcast for
+/// routine work). A patient's own Sales employee is the one responsible for the patient, otherwise the Lead's Original Sales
+/// Employee, and only while that employee is active. Returns user ids only — no name, contact or attribution value — so any
+/// module may use it.
+/// </summary>
+public interface ISalesAudience
+{
+    /// <summary>
+    /// The patient's own active Sales user; when the patient has none and <paramref name="orEveryone"/> is set, every active Sales
+    /// user. The user who caused the event (<paramref name="exceptUserId"/>) is never included.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> ForPatientAsync(Guid patientId, Guid? exceptUserId, bool orEveryone, CancellationToken cancellationToken);
+
+    /// <summary>Every active Sales / Reception user except <paramref name="exceptUserId"/>.</summary>
+    Task<IReadOnlyList<Guid>> EveryoneAsync(Guid? exceptUserId, CancellationToken cancellationToken);
+}
+
 /// <summary>The three timeline audiences of FR-PAT-010.</summary>
 public static class TimelineAudiences
 {

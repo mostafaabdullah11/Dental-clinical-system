@@ -159,7 +159,6 @@ internal static class ApiComposition
         OrthodonticsModule.MapDoctorEndpoints(doctor);
         FinanceModule.MapDoctorEndpoints(doctor);
         CrmModule.MapDoctorEndpoints(doctor);
-        PayrollModule.MapDoctorEndpoints(doctor);
 
         var sales = app.MapGroup("/api/sales").WithGroupName(ApiDocuments.Sales);
         PatientsModule.MapSalesEndpoints(sales);
@@ -169,7 +168,6 @@ internal static class ApiComposition
         FeedbackModule.MapSalesEndpoints(sales);
         FinanceModule.MapSalesEndpoints(sales);
         OrthodonticsModule.MapSalesEndpoints(sales);
-        PayrollModule.MapSalesEndpoints(sales);
         ExpensesModule.MapSalesEndpoints(sales);
         ReportsModule.MapSalesEndpoints(sales);
 
@@ -188,6 +186,12 @@ internal static class ApiComposition
         PayrollModule.MapManagerEndpoints(manager);
         ExpensesModule.MapManagerEndpoints(manager);
         ReportsModule.MapManagerEndpoints(manager);
+
+        // Owner decision 2026-11-03: the Moderator's intake only (assignment list, Lead, direct patient, duplicate check).
+        var moderator = app.MapGroup("/api/moderator").WithGroupName(ApiDocuments.Moderator);
+        StaffModule.MapModeratorEndpoints(moderator);
+        CrmModule.MapModeratorEndpoints(moderator);
+        PatientsModule.MapModeratorEndpoints(moderator);
 
         if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
         {
@@ -242,6 +246,15 @@ internal static class ApiComposition
                 o.ExpireTimeSpan = session.IdleTimeout;
                 o.SlidingExpiration = true;
                 o.Events.OnValidatePrincipal = SessionValidator.ValidateAsync;
+                o.Events.OnCheckSlidingExpiration = ctx =>
+                {
+                    if (ctx.HttpContext.GetEndpoint()?.Metadata.GetMetadata<DoesNotExtendSessionMetadata>() is not null)
+                    {
+                        ctx.ShouldRenew = false;
+                    }
+
+                    return Task.CompletedTask;
+                };
                 o.Events.OnRedirectToLogin = ctx => Problems.WriteAsync(ctx.HttpContext, StatusCodes.Status401Unauthorized, ErrorCodes.Unauthenticated);
                 o.Events.OnRedirectToAccessDenied = ctx => Problems.WriteAsync(ctx.HttpContext, StatusCodes.Status403Forbidden, ErrorCodes.Forbidden);
             });

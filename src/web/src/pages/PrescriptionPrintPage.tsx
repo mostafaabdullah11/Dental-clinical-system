@@ -1,6 +1,7 @@
 import { useParams } from 'react-router-dom';
 import type { PrescriptionPrint } from '../api/task3';
 import { useAuth } from '../auth/AuthContext';
+import { Logo } from '../components/brand/Logo';
 import { ErrorBanner } from '../components/Form';
 import { formatAge } from '../lib/patients';
 import { formatClinicDateTime } from '../lib/time';
@@ -22,6 +23,7 @@ export function PrescriptionPrintPage() {
   return (
     <article className="print-sheet">
       <header>
+        <Logo className="print-logo" label="Dawood Dental Clinic" />
         <h1>{data.clinicName}</h1>
         <p>{data.clinicContact}</p>
       </header>
@@ -34,7 +36,7 @@ export function PrescriptionPrintPage() {
         </span>
         <span>التاريخ: {formatClinicDateTime(data.date, me?.clinicTimezone)}</span>
       </div>
-      <h2>℞</h2>
+      <h2>℞ روشتة العلاج</h2>
       <ol className="print-items">
         {data.medications.map((m) => (
           <li key={m.id}>

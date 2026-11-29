@@ -17,17 +17,19 @@ public sealed class Task4SecurityDatabaseTests(ApiFixture fixture)
         string[] M = ["MANAGER"], SM = ["MANAGER", "SALES_RECEPTION"], D = ["DOCTOR"], S = ["SALES_RECEPTION"];
         var expected = new Dictionary<string, string[]>
         {
-            ["Finance.Payments.Record"] = SM, ["Finance.PatientBalance.Read"] = SM, ["Finance.PatientCredit.Apply"] = SM, ["Finance.OwnWork.Read"] = D,
+            ["Finance.Payments.Record"] = SM, ["Finance.PatientBalance.Read"] = SM, ["Finance.PatientCredit.Apply"] = SM,
             ["Finance.Payments.Correct"] = M, ["Finance.Charges.Adjust"] = M, ["Finance.LabPercentage.Configure"] = M, ["Finance.FixedLab.Revise"] = M,
             ["Finance.Management.Read"] = M, ["Orthodontics.Terms.Edit"] = M, ["Orthodontics.Installments.Edit"] = M,
             ["Orthodontics.Installments.ApplyPayment"] = SM, ["Expenses.CreateOperational"] = SM, ["Expenses.Categories.ReadAllowed"] = SM,
             ["Expenses.ReadAll"] = M, ["Expenses.Manage"] = M, ["ExpenseCategories.Manage"] = M, ["Staff.AssistantSalary.Configure"] = M,
             ["Staff.AssistantOvertimeRate.Configure"] = M, ["Staff.AssistantOvertime.Manage"] = M, ["Staff.Attendance.Manage"] = M,
-            ["Payroll.Doctor.ReadOwn"] = D, ["Payroll.Doctor.ManageAll"] = M, ["Payroll.Sales.ReadOwn"] = S, ["Payroll.Sales.ManageAll"] = M,
+            ["Payroll.Doctor.ManageAll"] = M, ["Payroll.Sales.ManageAll"] = M,
             ["Payroll.Assistant.ManageAll"] = M, ["Reports.Financial"] = M, ["Reports.Attendance"] = M, ["Reports.Export"] = M,
             ["Reports.Dashboard.Sales"] = S, ["Reports.Dashboard.Manager"] = M,
             // Task 3 keys whose final matrix is confirmed again here (Doctor-only initial actor; Manager-only revision).
             ["Finance.FixedLab.SetInitial"] = D, ["Orthodontics.Terms.SetInitial"] = D,
+            // Owner decision 2026-10-31 (Doctor module): the Doctor enters prosthetic installment months.
+            ["Finance.InstallmentPlan.Set"] = D,
         };
         foreach (var (key, roles) in expected)
         {
@@ -36,6 +38,11 @@ public sealed class Task4SecurityDatabaseTests(ApiFixture fixture)
         }
 
         Assert.DoesNotContain(map, kv => PermissionKeys.ContactBearing.Contains(kv.Key) && kv.Value.Contains("DOCTOR"));
+        // Owner decision 2026-10-31: the Doctor's own-work finance and own payroll are revoked; no role holds these keys any more.
+        Assert.False(map.ContainsKey("Finance.OwnWork.Read"));
+        Assert.False(map.ContainsKey("Payroll.Doctor.ReadOwn"));
+        // Owner decision 2026-11-01: the Sales / Reception «راتبي» self-view is removed; the Manager keeps every payroll key.
+        Assert.False(map.ContainsKey("Payroll.Sales.ReadOwn"));
         Assert.False(map.ContainsKey("Finance.FixedLab.Enter"));
         Assert.False(map.ContainsKey("Orthodontics.Payments.Apply"));
     }
@@ -118,7 +125,8 @@ public sealed class Task4SecurityDatabaseTests(ApiFixture fixture)
         }
 
         Assert.Equal(["Cash", "InstaPay", "Visa"], await fixture.Database.ColumnAsync("SELECT code FROM configuration.payment_methods ORDER BY code"));
-        Assert.Equal(["خامات / مستلزمات طبية", "نثريات / متفرقات"], (await fixture.Database.ColumnAsync(
+        // Owner decision 2026-11-01: every operating-cost category is Sales-recordable; the retired ones are not.
+        Assert.Equal(ExpensesReportsTests.OperatingCategories, (await fixture.Database.ColumnAsync(
             "SELECT name FROM expenses.expense_categories WHERE sales_can_record ORDER BY sort_order")));
         Assert.Equal(0, await fixture.Database.ScalarAsync<long>(
             $"SELECT count(*) FROM information_schema.columns WHERE table_schema IN ('finance','payroll','expenses','orthodontics') AND data_type IN ('real','double precision','money')"));
@@ -156,10 +164,12 @@ public sealed class Task4SecurityDatabaseTests(ApiFixture fixture)
         await database.MigrateAsync();
 
         Assert.Equal(before, await database.ColumnAsync(snapshot));
-        Assert.Equal(34, await database.ScalarAsync<long>("SELECT count(*) FROM infra.\"__EFMigrationsHistory\""));
+        Assert.Equal(62, await database.ScalarAsync<long>("SELECT count(*) FROM infra.\"__EFMigrationsHistory\"")); // every migration up to the Owner decisions of 2026-11-27
         Assert.Equal(3, await database.ScalarAsync<long>("SELECT count(*) FROM configuration.payment_methods"));
-        Assert.Equal(11, await database.ScalarAsync<long>("SELECT count(*) FROM expenses.expense_categories"));
-        Assert.Equal(1, await database.ScalarAsync<long>("SELECT count(*) FROM identity.role_permissions WHERE permission_key = 'Finance.OwnWork.Read'"));
+        Assert.Equal(32, await database.ScalarAsync<long>("SELECT count(*) FROM expenses.expense_categories")); // 25 active + 7 retired, none deleted
+        // Seeded by Identity_Task4Permissions, revoked again by Identity_DoctorModulePermissions (Owner decision 2026-10-31).
+        Assert.Equal(1, await database.ScalarAsync<long>("SELECT count(*) FROM identity.permissions WHERE key = 'Finance.OwnWork.Read'"));
+        Assert.Equal(0, await database.ScalarAsync<long>("SELECT count(*) FROM identity.role_permissions WHERE permission_key = 'Finance.OwnWork.Read'"));
 
         // The upgraded schema accepts Task 4 rows for the legacy data (attendance for the legacy Assistant).
         Assert.Null(await database.TryExecuteAsync("""

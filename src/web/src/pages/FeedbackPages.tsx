@@ -1,199 +1,118 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../api/client';
-import {
-  feedbackSourceLabels, feedbackStateLabels,
-  type FeedbackQueueItem, type FeedbackRequestState, type FeedbackResult,
-} from '../api/task3';
+import { feedbackSourceLabels, type FeedbackResult, type PatientWithoutFeedback, type RecordedFeedback } from '../api/task3';
 import { useAuth } from '../auth/AuthContext';
-import { ErrorBanner, Field } from '../components/Form';
-import { DoctorSelect, PatientPicker, type PickedPatient } from '../components/Pickers';
+import { AddFeedbackDialog, FeedbackReadDialog, feedbackText } from '../components/feedback/FeedbackDialogs';
+import { ErrorBanner } from '../components/Form';
+import { DoctorSelect, type PickedPatient } from '../components/Pickers';
+import { EmptyState, LoadError, Loading, PageHeader, Section } from '../components/ui';
 import { addDays, clinicToday, formatClinicDateTime } from '../lib/time';
 import { useLoad } from '../lib/useLoad';
 
 /**
- * FR-FDB-002..004 / -008 / -009 (Sales / Reception and Manager): the feedback queue with the derived state, preparing
- * the unique link (shown once), marking it sent, and recording feedback the patient gives directly. No rating or comment
- * is ever shown here — results are the Manager's only. Links never expire.
+ * «التقييمات» (owner decision 2026-11-03, Sales / Reception and Manager): the employee talks to the patient, then records what the patient
+ * said about a Doctor — patient, Doctor, the patient's words. No links, no sending, no request states. A patient leaves «مرضى بدون تقييم
+ * مسجل» as soon as any feedback of theirs is recorded; the recorded feedback is listed newest first and is read-only.
  */
-export function FeedbackQueuePage() {
-  const { me } = useAuth();
-  const [status, setStatus] = useState<FeedbackRequestState | ''>('Pending');
-  const { data, error, reload } = useLoad<FeedbackQueueItem[]>(`/api/sales/feedback-requests${status ? `?status=${status}` : ''}`);
+export function FeedbackPage() {
+  const { me, can } = useAuth();
+  const zone = me?.clinicTimezone;
+  const pending = useLoad<PatientWithoutFeedback[]>('/api/sales/feedback/patients-without-feedback');
+  const recorded = useLoad<RecordedFeedback[]>('/api/sales/feedback/entries');
+  const [adding, setAdding] = useState<{ patient: PickedPatient | null; doctorId: string } | null>(null);
+  const [reading, setReading] = useState<RecordedFeedback | null>(null);
+  const [saved, setSaved] = useState(false);
+  const canRecord = can('Feedback.Entries.Record');
 
-  return (
-    <section>
-      <h1>طلبات التقييم</h1>
-      <div className="card inline">
-        <label className="field">
-          <span>الحالة</span>
-          <select value={status} onChange={(e) => setStatus(e.target.value as FeedbackRequestState | '')}>
-            <option value="">الكل</option>
-            {(Object.keys(feedbackStateLabels) as FeedbackRequestState[]).map((s) => (
-              <option key={s} value={s}>
-                {feedbackStateLabels[s]}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <ErrorBanner error={error} />
-      <table>
-        <thead>
-          <tr>
-            <th>التاريخ</th>
-            <th>المريض</th>
-            <th>الطبيب</th>
-            <th>الحالة</th>
-            <th>الإرسال</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          {data?.map((r) => (
-            <FeedbackRow key={r.id} item={r} zone={me?.clinicTimezone} onChanged={() => void reload()} />
-          ))}
-        </tbody>
-      </table>
-      <RecordFeedbackForm />
-    </section>
-  );
-}
-
-function FeedbackRow({ item: r, zone, onChanged }: { item: FeedbackQueueItem; zone: string | null | undefined; onChanged: () => void }) {
-  const [url, setUrl] = useState<string | null>(null);
-  const [channel, setChannel] = useState('واتساب');
-  const [error, setError] = useState<unknown>(null);
-
-  async function prepare() {
-    setError(null);
-    try {
-      setUrl((await api.post<{ url: string }>(`/api/sales/feedback-requests/${r.id}/link`)).url);
-    } catch (e) {
-      setError(e);
-    }
-  }
-
-  async function markSent() {
-    setError(null);
-    try {
-      await api.post(`/api/sales/feedback-requests/${r.id}/mark-sent`, { channel });
-      setUrl(null);
-      onChanged();
-    } catch (e) {
-      setError(e);
-    }
+  async function afterSave() {
+    setAdding(null);
+    setSaved(true);
+    await Promise.all([pending.reload(), recorded.reload()]);
   }
 
   return (
     <>
-      <tr>
-        <td>{formatClinicDateTime(r.createdAt, zone)}</td>
-        <td>
-          <Link to={`/patients/${r.patient.id}`}>
-            {r.patient.patientCode} — {r.patient.fullName}
-          </Link>
-          <div className="hint">{[r.patient.phone, r.patient.whatsapp].filter(Boolean).join(' / ')}</div>
-        </td>
-        <td>{r.doctor.name}</td>
-        <td>{feedbackStateLabels[r.status]}</td>
-        <td>{r.linkSentAt ? `${formatClinicDateTime(r.linkSentAt, zone)} — ${r.deliveryChannel ?? ''}` : '—'}</td>
-        <td className="actions">
-          {r.status !== 'Submitted' && (
-            <button type="button" className="secondary" onClick={() => void prepare()}>
-              {r.linkPrepared ? 'إنشاء رابط جديد' : 'إنشاء الرابط'}
+      <PageHeader
+        title="التقييمات"
+        lead="سجّل رأي المريض في الطبيب كما قاله لك."
+        actions={
+          canRecord && (
+            <button type="button" onClick={() => { setSaved(false); setAdding({ patient: null, doctorId: '' }); }}>
+              + إضافة تقييم
             </button>
-          )}
-        </td>
-      </tr>
-      {(url || error !== null) && (
-        <tr>
-          <td colSpan={6}>
-            <ErrorBanner error={error} />
-            {url && (
-              <div className="inline wrap">
-                <input readOnly value={url} className="wide" onFocus={(e) => e.target.select()} />
-                <span className="hint">يظهر الرابط مرة واحدة فقط. أي رابط سابق لهذا الطلب توقف عن العمل.</span>
-                <input value={channel} onChange={(e) => setChannel(e.target.value)} placeholder="وسيلة الإرسال" />
-                <button type="button" onClick={() => void markSent()} disabled={!channel.trim()}>
-                  تم الإرسال
+          )
+        }
+      />
+      {saved && <div className="ok feedback-saved">تم حفظ التقييم.</div>}
+
+      <Section title="مرضى بدون تقييم مسجل" sub={pending.data ? `${pending.data.length} مريض` : undefined}>
+        {pending.error ? (
+          <div className="body-pad">
+            <LoadError error={pending.error} />
+          </div>
+        ) : !pending.data ? (
+          <Loading />
+        ) : pending.data.length === 0 ? (
+          <EmptyState title="لا يوجد مرضى بدون تقييم مسجل" icon="star" />
+        ) : (
+          <ul className="list-plain feedback-patients">
+            {pending.data.map((p) => (
+              <li key={p.patient.id}>
+                <span className="feedback-who">
+                  <Link to={`/patients/${p.patient.id}`}>{p.patient.fullName}</Link>
+                  <span className="hint">
+                    {p.patient.patientCode} · آخر زيارة {formatClinicDateTime(p.lastVisitAt, zone)}
+                  </span>
+                </span>
+                <span className="feedback-doctor">{p.doctor.name}</span>
+                {canRecord && (
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => {
+                      setSaved(false);
+                      setAdding({ patient: { id: p.patient.id, patientCode: p.patient.patientCode, fullName: p.patient.fullName }, doctorId: p.doctor.id });
+                    }}
+                  >
+                    إضافة تقييم
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
+      <Section title="التقييمات المسجلة" sub="الأحدث أولاً">
+        {recorded.error ? (
+          <div className="body-pad">
+            <LoadError error={recorded.error} />
+          </div>
+        ) : !recorded.data ? (
+          <Loading />
+        ) : recorded.data.length === 0 ? (
+          <EmptyState title="لا توجد تقييمات مسجلة بعد" icon="feedback" />
+        ) : (
+          <ul className="feedback-entries">
+            {recorded.data.map((f) => (
+              <li key={f.id}>
+                <button type="button" className="feedback-entry" onClick={() => setReading(f)} aria-label={`عرض تقييم ${f.patient.fullName}`}>
+                  <span className="feedback-entry-head">
+                    <strong>{f.patient.fullName}</strong>
+                    <span className="feedback-doctor">{f.doctor.name}</span>
+                    <span className="hint">{formatClinicDateTime(f.recordedAt, zone)}</span>
+                  </span>
+                  <span className="feedback-text">{feedbackText(f)}</span>
                 </button>
-              </div>
-            )}
-          </td>
-        </tr>
-      )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
+      {adding && <AddFeedbackDialog initial={adding} onClose={() => setAdding(null)} onSaved={afterSave} />}
+      {reading && <FeedbackReadDialog feedback={reading} onClose={() => setReading(null)} />}
     </>
-  );
-}
-
-/** FR-FDB-008 / -009: with a Visit it links that Visit's request (which becomes Submitted); without one it is general. */
-function RecordFeedbackForm() {
-  const { me } = useAuth();
-  const [patient, setPatient] = useState<PickedPatient | null>(null);
-  const [doctorId, setDoctorId] = useState('');
-  const [visitId, setVisitId] = useState('');
-  const [rating, setRating] = useState('5');
-  const [comment, setComment] = useState('');
-  const [error, setError] = useState<unknown>(null);
-  const [done, setDone] = useState(false);
-  const searchUrl = me?.role === 'MANAGER' ? '/api/manager/patients/search' : '/api/sales/patients/search';
-  const { data: requests } = useLoad<FeedbackQueueItem[]>('/api/sales/feedback-requests');
-  const visits = (requests ?? []).filter((r) => r.patient.id === patient?.id && r.doctor.id === doctorId && r.status !== 'Submitted');
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    setError(null);
-    setDone(false);
-    try {
-      await api.post('/api/sales/feedback-entries', {
-        patientId: patient?.id, doctorId, visitId: visitId || null, rating: Number(rating), comment: comment.trim() || null,
-      });
-      setDone(true);
-      setComment('');
-      setVisitId('');
-    } catch (e) {
-      setError(e);
-    }
-  }
-
-  return (
-    <form className="card" onSubmit={(e) => void submit(e)}>
-      <h2>تسجيل تقييم أبلغ به المريض</h2>
-      <Field label="المريض" field="patientId" error={error}>
-        <PatientPicker searchUrl={searchUrl} value={patient} onChange={setPatient} />
-      </Field>
-      <Field label="الطبيب" field="doctorId" error={error}>
-        <DoctorSelect value={doctorId} onChange={setDoctorId} />
-      </Field>
-      <Field label="الزيارة (اختياري)" field="visitId" error={error}>
-        <select value={visitId} onChange={(e) => setVisitId(e.target.value)}>
-          <option value="">تقييم عام (بدون زيارة)</option>
-          {visits.map((v) => (
-            <option key={v.visitId} value={v.visitId}>
-              زيارة {formatClinicDateTime(v.createdAt, me?.clinicTimezone)}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <Field label="التقييم (1–5)" field="rating" error={error}>
-        <select value={rating} onChange={(e) => setRating(e.target.value)}>
-          {[5, 4, 3, 2, 1].map((n) => (
-            <option key={n} value={n}>
-              {'★'.repeat(n)}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <Field label="التعليق" field="comment" error={error}>
-        <textarea value={comment} onChange={(e) => setComment(e.target.value)} />
-      </Field>
-      <ErrorBanner error={error} />
-      {done && <div className="ok">تم تسجيل التقييم.</div>}
-      <button type="submit" disabled={!patient || !doctorId}>
-        حفظ التقييم
-      </button>
-    </form>
   );
 }
 
@@ -253,7 +172,7 @@ export function FeedbackResultsPage() {
               <td>
                 {f.patient.patientCode} — {f.patient.fullName}
               </td>
-              <td aria-label={`${f.rating} من 5`}>{'★'.repeat(f.rating)}</td>
+              {f.rating !== null ? <td aria-label={`${f.rating} من 5`}>{'★'.repeat(f.rating)}</td> : <td>—</td>}
               <td className="prewrap">{f.comment ?? '—'}</td>
               <td>{feedbackSourceLabels[f.source]}</td>
             </tr>

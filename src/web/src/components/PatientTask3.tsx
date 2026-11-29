@@ -12,6 +12,7 @@ import { useLoad } from '../lib/useLoad';
 import { ErrorBanner } from './Form';
 import { AppointmentStatusBadge } from './ui';
 import { DiscountEditor } from './visit/DiscountEditor';
+import { caseWhere } from '../lib/teeth';
 
 /** Doctor patient view (FR-CLN-010): Visit history, treatment cases, referrals with the Doctor's notes, walk-in Visit. */
 export function DoctorClinicalSection({ patientId }: { patientId: string }) {
@@ -69,7 +70,7 @@ export function DoctorClinicalSection({ patientId }: { patientId: string }) {
                 <td>
                   {c.procedureCode === 'Orthodontics' ? <Link to={`/ortho/${c.id}?patientId=${patientId}`}>{c.procedureName}</Link> : c.procedureName}
                 </td>
-                <td>{c.teeth.join('، ') || '—'}</td>
+                <td>{caseWhere(c.teeth, c.area) || '—'}</td>
                 <td>{caseStatusLabels[c.status]}</td>
                 <td>{c.startedBy.name}</td>
                 <td>{formatClinicDateTime(c.startedAt, zone)}</td>

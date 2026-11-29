@@ -40,7 +40,8 @@ internal sealed class MarkFeedbackSentRequestValidator : AbstractValidator<MarkF
     public MarkFeedbackSentRequestValidator() => RuleFor(x => x.Channel).NotEmpty().MaximumLength(40);
 }
 
-public sealed record RecordFeedbackEntryRequest(Guid PatientId, Guid DoctorId, Guid? VisitId, short Rating, string? Comment);
+/// <summary>Owner decision 2026-11-03: the patient, the Doctor and what the patient said (required). No rating is asked for.</summary>
+public sealed record RecordFeedbackEntryRequest(Guid PatientId, Guid DoctorId, Guid? VisitId, short? Rating, string? Comment);
 
 internal sealed class RecordFeedbackEntryRequestValidator : AbstractValidator<RecordFeedbackEntryRequest>
 {
@@ -48,10 +49,18 @@ internal sealed class RecordFeedbackEntryRequestValidator : AbstractValidator<Re
     {
         RuleFor(x => x.PatientId).NotEmpty();
         RuleFor(x => x.DoctorId).NotEmpty();
-        RuleFor(x => x.Rating).InclusiveBetween((short)1, (short)5).WithErrorCode(FieldErrorCodes.OutOfRange);
-        RuleFor(x => x.Comment).MaximumLength(2000);
+        RuleFor(x => x.Rating).InclusiveBetween((short)1, (short)5).WithErrorCode(FieldErrorCodes.OutOfRange).When(x => x.Rating is not null);
+        RuleFor(x => x.Comment).Must(c => !string.IsNullOrWhiteSpace(c)).WithErrorCode(FieldErrorCodes.Required).MaximumLength(2000);
     }
 }
+
+public sealed record FeedbackPatientDto(Guid Id, string PatientCode, string FullName);
+
+/// <summary>A patient with a finalized Visit and no recorded feedback: the Doctor and time of the latest finalized Visit (no contact data).</summary>
+public sealed record PatientWithoutFeedbackDto(FeedbackPatientDto Patient, FeedbackDoctorDto Doctor, DateTimeOffset LastVisitAt);
+
+/// <summary>A recorded feedback as Sales / Reception reads it: who, about which Doctor, what was said and when (older patient-web entries may carry a rating).</summary>
+public sealed record RecordedFeedbackDto(Guid Id, FeedbackPatientDto Patient, FeedbackDoctorDto Doctor, string? Comment, short? Rating, DateTimeOffset RecordedAt);
 
 /// <summary>API A3: the Sales response echoes only the record just created.</summary>
 public sealed record FeedbackEntryCreatedDto(Guid Id, DateTimeOffset RecordedAt);
@@ -60,7 +69,7 @@ public sealed record FeedbackResultPatientDto(Guid Id, string PatientCode, strin
 
 /// <summary>FR-FDB-011: Manager-only results of both sources, with the source shown.</summary>
 public sealed record FeedbackResultDto(
-    Guid Id, string Source, FeedbackDoctorDto Doctor, FeedbackResultPatientDto Patient, Guid? VisitId, short Rating, string? Comment, DateTimeOffset RecordedAt);
+    Guid Id, string Source, FeedbackDoctorDto Doctor, FeedbackResultPatientDto Patient, Guid? VisitId, short? Rating, string? Comment, DateTimeOffset RecordedAt);
 
 /// <summary>FR-FDB-002 / -003 / -004 / -008 / -009 (Sales / Reception, and the Manager through the same keys).</summary>
 internal static class SalesFeedbackEndpoints
@@ -73,6 +82,52 @@ internal static class SalesFeedbackEndpoints
             .Produces<FeedbackRequestQueueItemDto>().Validate<MarkFeedbackSentRequest>();
         sales.MapPost("/feedback-entries", RecordAsync).RequirePermission(PermissionKeys.FeedbackEntriesRecord)
             .Produces<FeedbackEntryCreatedDto>(StatusCodes.Status201Created).Validate<RecordFeedbackEntryRequest>();
+
+        // Owner decision 2026-11-03 — «التقييمات»: patients without recorded feedback, and the recorded feedback (newest first).
+        sales.MapGet("/feedback/patients-without-feedback", PatientsWithoutFeedbackAsync).RequirePermission(PermissionKeys.FeedbackQueueManage)
+            .Produces<List<PatientWithoutFeedbackDto>>();
+        sales.MapGet("/feedback/entries", RecordedAsync).RequirePermission(PermissionKeys.FeedbackQueueManage).Produces<List<RecordedFeedbackDto>>();
+    }
+
+    private const int ListLimit = 500;
+
+    /// <summary>
+    /// Patients with at least one finalized Visit (its feedback request) and no recorded feedback at all; per patient the latest
+    /// finalized Visit's Doctor and time. Most recent Visit first, then the patient code (deterministic).
+    /// </summary>
+    private static async Task<IResult> PatientsWithoutFeedbackAsync(DbContext db, IPatientDirectory patients, IStaffDirectory staff, CancellationToken ct)
+    {
+        var latest = await db.Set<FeedbackRequest>().AsNoTracking()
+            .Where(r => !db.Set<FeedbackEntry>().Any(e => e.PatientId == r.PatientId))
+            .GroupBy(r => r.PatientId)
+            .Select(g => g.OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id).Select(r => new { r.PatientId, r.DoctorId, r.CreatedAt }).First())
+            .ToListAsync(ct);
+        var refs = await patients.FindManyAsync(latest.Select(x => x.PatientId), ct);
+        var names = await staff.DoctorNamesAsync(latest.Select(x => x.DoctorId), ct);
+        return Results.Ok(latest
+            .Select(x =>
+            {
+                var p = refs.GetValueOrDefault(x.PatientId);
+                return new PatientWithoutFeedbackDto(new FeedbackPatientDto(x.PatientId, p?.PatientCode ?? string.Empty, p?.FullName ?? string.Empty),
+                    new FeedbackDoctorDto(x.DoctorId, names.GetValueOrDefault(x.DoctorId) ?? string.Empty), x.CreatedAt);
+            })
+            .OrderByDescending(x => x.LastVisitAt).ThenBy(x => x.Patient.PatientCode, StringComparer.Ordinal)
+            .Take(ListLimit).ToList());
+    }
+
+    /// <summary>The recorded feedback of both sources, newest first (then by id).</summary>
+    private static async Task<IResult> RecordedAsync(DbContext db, IPatientDirectory patients, IStaffDirectory staff, CancellationToken ct)
+    {
+        var rows = await db.Set<FeedbackEntry>().AsNoTracking().OrderByDescending(e => e.RecordedAt).ThenByDescending(e => e.Id).Take(ListLimit)
+            .Select(e => new { e.Id, e.PatientId, e.DoctorId, e.Comment, e.Rating, e.RecordedAt }).ToListAsync(ct);
+        var refs = await patients.FindManyAsync(rows.Select(r => r.PatientId), ct);
+        var names = await staff.DoctorNamesAsync(rows.Select(r => r.DoctorId), ct);
+        return Results.Ok(rows.Select(e =>
+        {
+            var p = refs.GetValueOrDefault(e.PatientId);
+            return new RecordedFeedbackDto(e.Id, new FeedbackPatientDto(e.PatientId, p?.PatientCode ?? string.Empty, p?.FullName ?? string.Empty),
+                new FeedbackDoctorDto(e.DoctorId, names.GetValueOrDefault(e.DoctorId) ?? string.Empty), e.Comment, e.Rating, e.RecordedAt);
+        }).ToList());
     }
 
     private static async Task<IResult> QueueAsync(string? status, DbContext db, FeedbackQueueViews views, CancellationToken ct)

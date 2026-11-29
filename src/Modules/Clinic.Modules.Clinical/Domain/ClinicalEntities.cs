@@ -159,3 +159,25 @@ internal sealed class VisitCorrection
     public string? Reason { get; init; }
     public long Txid { get; init; }
 }
+
+/// <summary>
+/// clinical.doctor_workspace_presence (Owner decision 2026-11-14): which patient file a Doctor has open right now, so the Daily Sheet
+/// can show «الملف مفتوح عند الطبيب». One row per Doctor and patient, refreshed by the open page; a row is live while it is not
+/// closed and was refreshed within <see cref="WorkspacePresenceRules.StaleAfter"/>. Presence only: it never changes an appointment,
+/// an Arrival, a Visit or any money, and it is not history (rows are reused, never deleted).
+/// </summary>
+internal sealed class DoctorWorkspacePresence
+{
+    public Guid DoctorId { get; init; }
+    public Guid PatientId { get; init; }
+    public Guid? VisitId { get; set; }
+    public DateTimeOffset OpenedAt { get; set; }
+    public DateTimeOffset LastSeenAt { get; set; }
+    public DateTimeOffset? ClosedAt { get; set; }
+}
+
+internal static class WorkspacePresenceRules
+{
+    /// <summary>The open page refreshes every 20 s; a page that stops (closed browser, lost network, ended session) drops out after this.</summary>
+    public static readonly TimeSpan StaleAfter = TimeSpan.FromSeconds(90);
+}

@@ -38,6 +38,44 @@ export interface CreditEntry {
   createdAt: string;
 }
 
+export interface PlanInstallment {
+  number: number;
+  dueDate: string;
+  amount: string;
+  paid: string;
+  remaining: string;
+  status: InstallmentStatus;
+}
+
+/** Prosthetic installment plan (patient-facing): the case's billed amount over the months. Never holds the internal Lab Cost. */
+export interface InstallmentPlan {
+  treatmentCaseId: string;
+  procedureName: string;
+  treatingDoctor: NamedRef | null;
+  months: number;
+  total: string;
+  collected: string;
+  outstanding: string;
+  monthlyAmount: string;
+  installments: PlanInstallment[];
+}
+
+export interface ManagerInstallmentPlan {
+  patient: PatientRef;
+  plan: InstallmentPlan;
+  overdueCount: number;
+  nextDueDate: string | null;
+  nextDueAmount: string | null;
+}
+
+/** The Doctor's input context for a prosthetic case: the months only. */
+export interface DoctorInstallmentPlan {
+  treatmentCaseId: string;
+  months: number | null;
+  locked: boolean;
+  enteredAt: string | null;
+}
+
 export interface PatientBalance {
   patient: PatientRef & { phone: string | null };
   billed: string;
@@ -46,6 +84,7 @@ export interface PatientBalance {
   creditBalance: string;
   charges: SalesCharge[];
   creditEntries: CreditEntry[];
+  installmentPlans: InstallmentPlan[];
 }
 
 export interface AllocationLine {
@@ -87,6 +126,19 @@ export interface OutstandingItem {
   oldestChargeAt: string;
 }
 
+/** One section of the remaining balances: only that section's charges per patient (amount, count, oldest), with its own totals. */
+export interface OutstandingSection {
+  patients: OutstandingItem[];
+  patientCount: number;
+  total: string;
+}
+
+/** The remaining balances split by charge: Orthodontic case charges vs every other charge (owner decision 2026-11-03). */
+export interface OutstandingBalances {
+  orthodontics: OutstandingSection;
+  otherTreatments: OutstandingSection;
+}
+
 export interface PaymentMethod {
   code: 'Cash' | 'Visa' | 'InstaPay';
   displayName: string;
@@ -107,30 +159,6 @@ export const creditKindLabels: Record<string, string> = {
 };
 
 // ---------- Finance (Doctor own work) ----------
-
-export interface DoctorOwnWork {
-  chargeId: string;
-  workItemId: string;
-  treatmentCaseId: string;
-  visitId: string;
-  patient: PatientRef;
-  procedureName: string;
-  chargedAt: string;
-  originalPrice: string;
-  discount: string;
-  finalPrice: string;
-  collected: string;
-  remaining: string;
-  doctorPercentage: string;
-  entitled: string;
-  recognized: string;
-  pendingEntitlement: string;
-  clinicShare: string;
-  lab: string;
-  labModel: 'General' | 'Fixed';
-  labCoveredSoFar: string | null;
-  fixedLabAmount: string | null;
-}
 
 // ---------- Finance (Manager) ----------
 
@@ -170,6 +198,8 @@ export interface ManagerPayment {
   correctionId: string | null;
   allocations: AllocationLine[];
   creditAmount: string;
+  /** Owner decision 2026-11-21: with ?doctorId=, the part allocated to that Doctor's work (signed); null otherwise. */
+  doctorAllocated?: string | null;
 }
 
 export interface PendingEntitlement {
@@ -199,7 +229,17 @@ export interface ManagerFixedLab {
   procedureName: string;
   currentAmount: string | null;
   labCoveredSoFar: string;
-  revisions: { revisionNumber: number; amount: string; enteredByRole: string; enteredAt: string; reason: string | null }[];
+  revisions: {
+    revisionNumber: number;
+    amount: string;
+    enteredByRole: string;
+    enteredAt: string;
+    reason: string | null;
+    implantParts?: import('../lib/treatmentDraft').SavedImplantParts | null;
+    legacyImplantParts?: import('../lib/treatmentDraft').EarlierImplantParts | null;
+  }[];
+  /** An Implant is revised with its three parts — Crown / Abutment / Screw (Owner decision 2026-11-27). */
+  isImplant?: boolean;
 }
 
 export interface CorrectionResult {
@@ -213,7 +253,7 @@ export interface CorrectionResult {
 
 export const adjustmentKindLabels: Record<string, string> = { DiscountCorrection: 'تصحيح خصم', PriceCorrection: 'تصحيح سعر' };
 
-export const roleLabelsAr: Record<string, string> = { DOCTOR: 'الطبيب', SALES_RECEPTION: 'المبيعات / الاستقبال', MANAGER: 'المدير' };
+export const roleLabelsAr: Record<string, string> = { DOCTOR: 'الطبيب', SALES_RECEPTION: 'المبيعات / الاستقبال', MANAGER: 'المدير', MODERATOR: 'موديريتر' };
 
 export const labModelLabels: Record<string, string> = { General: 'معمل عام', Fixed: 'معمل ثابت' };
 
@@ -245,7 +285,10 @@ export interface InstallmentView {
 
 export interface OrthoCaseView {
   treatmentCaseId: string;
+  /** The first selected option (earlier one-option cases have only this). */
   area: string;
+  /** Every selected option of the one case: one or more of UpperArch, LowerArch, Appliance. */
+  areas: string[];
   applianceType: string | null;
   terms: { revisionNumber: number; grossTotalPrice: string; depositAmount: string; numberOfMonths: number; enteredAt: string };
   chargeEstablished: boolean;
@@ -267,6 +310,12 @@ export interface OrthoCaseView {
 }
 
 export const orthoAreaLabels: Record<string, string> = { UpperArch: 'الفك العلوي', LowerArch: 'الفك السفلي', Appliance: 'جهاز' };
+
+/** «الفك العلوي + الفك السفلي»: every selected option of an Orthodontics case (or its single earlier one). */
+export function orthoAreasText(view: { area: string; areas?: string[] | null }): string {
+  const areas = view.areas && view.areas.length > 0 ? view.areas : [view.area];
+  return areas.map((a) => orthoAreaLabels[a] ?? a).join(' + ');
+}
 
 // ---------- Payroll ----------
 
@@ -451,7 +500,7 @@ export interface ManagerDashboard {
   patientCreditTotal: string;
   pendingDoctorEntitlement: string;
   overdueOrthoInstallments: number;
-  feedbackRequestsToSend: number;
+  patientsWithoutFeedback: number;
 }
 
 export interface DashboardAppointment {
@@ -468,12 +517,11 @@ export interface SalesDashboard {
   today: string;
   todaysAppointments: DashboardAppointment[];
   newLeads: { id: string; name: string; createdAt: string }[];
-  pendingFollowUps: { id: string; followUpType: string; dueDate: string; status: string; patient: PatientRef | null; leadName: string | null }[];
   newReferrals: { id: string; patient: PatientRef; referralType: string; createdAt: string }[];
   tomorrowsAppointments: DashboardAppointment[];
   tomorrowsOrthoInstallments: { installmentId: string; caseId: string; patient: PatientRef; installmentNumber: number; dueDate: string; remaining: string }[];
   outstandingBalances: { patient: PatientRef; outstanding: string }[];
-  feedbackRequestsToSend: { id: string; patient: PatientRef; doctorName: string; createdAt: string }[];
+  patientsWithoutFeedback: { patient: PatientRef; doctorId: string; doctorName: string; lastVisitAt: string }[];
 }
 
 /** Compares two decimal strings without floating point (both normalized to two decimals by the API). */

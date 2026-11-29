@@ -19,7 +19,7 @@ public sealed class PatientBoundaryTests
     private static readonly string[] ContactNamespaces =
     [
         Root + ".Domain.Contact", Root + ".Infrastructure.Contact", Root + ".Contracts.Contact",
-        Root + ".Features.Sales", Root + ".Features.Manager", Root + ".Features.Shared",
+        Root + ".Features.Sales", Root + ".Features.Manager", Root + ".Features.Shared", Root + ".Features.Moderator",
     ];
 
     [Fact] // D2 / D4: Doctor features never reference the contact domain, reader, inputs or Sales / Manager DTOs

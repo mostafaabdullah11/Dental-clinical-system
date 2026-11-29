@@ -26,8 +26,4 @@ public static class PayrollModule
     public static void ConfigureModel(ModelBuilder model) => PayrollModel.Configure(model);
 
     public static void MapManagerEndpoints(RouteGroupBuilder manager) => PayrollEndpoints.MapManager(manager);
-
-    public static void MapDoctorEndpoints(RouteGroupBuilder doctor) => PayrollEndpoints.MapDoctor(doctor);
-
-    public static void MapSalesEndpoints(RouteGroupBuilder sales) => PayrollEndpoints.MapSales(sales);
 }

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Clinic.Modules.Clinical.Contracts;
 using Clinic.Modules.Clinical.Domain;
 using Clinic.Modules.Clinical.Infrastructure;
 using Clinic.Modules.Scheduling.Contracts;
@@ -64,7 +65,7 @@ internal static class DoctorClinicalEndpoints
     private static async Task<IResult> ProcedureTypesAsync(DbContext db, CancellationToken ct)
     {
         var rows = await db.Set<ProcedureType>().AsNoTracking().Where(t => t.IsActive).OrderBy(t => t.SortOrder).ToListAsync(ct);
-        return Results.Ok(rows.Select(t => new ProcedureTypeDto(t.Code, t.Name, t.Category, t.LabModel, JsonDocument.Parse(t.OptionDefinition).RootElement.Clone())).ToList());
+        return Results.Ok(rows.Select(t => new ProcedureTypeDto(t.Code, ProcedureDisplayNames.For(t.Code, t.Name), t.Category, t.LabModel, JsonDocument.Parse(t.OptionDefinition).RootElement.Clone())).ToList());
     }
 
     private static async Task<IResult> PatientVisitsAsync(Guid id, DoctorClinicalViews views, CancellationToken ct) =>

@@ -2,9 +2,15 @@ using System.Text.Json;
 
 namespace Clinic.DemoSeed;
 
-/// <summary>Clinic settings, payment/expense lookups, lab percentage, the staff (8 Doctors, 3 Sales / Reception, 4 Assistants) and availability.</summary>
+/// <summary>
+/// Clinic settings, payment/expense lookups, lab percentage, the staff (8 Doctors, 3 Sales / Reception, 4 Assistants), the Moderator account
+/// and availability.
+/// </summary>
 internal static class Foundation
 {
+    /// <summary>The demo Moderator: an account only (no staff record), created by the Manager like any other account.</summary>
+    public const string ModeratorUserName = "moderator.demo";
+
     public const string ClinicName = "عيادة النور لطب الأسنان";
     public const string PartialMarker = " (قيد تجهيز البيانات التجريبية)";
     public const string CompleteMarker = " (بيانات تجريبية)";
@@ -96,6 +102,9 @@ internal static class Foundation
             });
         }
 
+        plan.At(t0.AddMinutes(minute++), "moderator account", async () =>
+            await w.Manager.PostAsync("/api/manager/users", new { userName = ModeratorUserName, password = w.Password, role = "MODERATOR" }));
+
         foreach (var (name, salary, rate) in AssistantSpecs)
         {
             plan.At(t0.AddMinutes(minute++), $"assistant {name}", async () =>
@@ -112,45 +121,59 @@ internal static class Foundation
         }
     }
 
-    /// <summary>Two published availability weeks (starting today and a week later) for every Doctor, working days only.</summary>
+    /// <summary>
+    /// The Manager-defined standing working week of every Doctor (Owner decision 2026-10-31; the Doctor only reads it) and one
+    /// published exception week: next week one General Practitioner takes Thursday off, which replaces the standing hours for that week.
+    /// </summary>
     public static void RegisterAvailability(Plan plan, World w)
     {
-        plan.At(w.Time.At(w.Time.Today, 7, 30), "availability", async () =>
+        plan.At(w.Time.At(w.Time.Today, 7, 30), "working schedules", async () =>
         {
             foreach (var (key, doctor) in w.Doctors)
             {
-                // The Orthodontist and the Surgeon work shorter, different sessions; General Practitioners work two shifts.
-                foreach (var weekStart in new[] { w.Time.Today, w.Time.Today.AddDays(7) })
+                // The Orthodontist and the Surgeon work shorter, different sessions; General Practitioners work two shifts. Friday off.
+                var ranges = new List<object>();
+                foreach (var day in new[] { DayOfWeek.Saturday, DayOfWeek.Sunday, DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday })
                 {
-                    var ranges = new List<object>();
-                    for (var d = 0; d < 7; d++)
+                    if (key == "surgeon")
                     {
-                        var date = weekStart.AddDays(d);
-                        if (date.DayOfWeek == DayOfWeek.Friday)
+                        if (day is DayOfWeek.Sunday or DayOfWeek.Tuesday or DayOfWeek.Thursday)
                         {
-                            continue;
-                        }
-
-                        if (key == "surgeon" && date.DayOfWeek is DayOfWeek.Sunday or DayOfWeek.Tuesday or DayOfWeek.Thursday)
-                        {
-                            ranges.Add(new { date, start = "12:00", end = "20:00" });
-                        }
-                        else if (key == "ortho")
-                        {
-                            ranges.Add(new { date, start = "14:00", end = "21:00" });
-                        }
-                        else if (key != "surgeon")
-                        {
-                            ranges.Add(new { date, start = "09:00", end = "13:00" });
-                            ranges.Add(new { date, start = "16:00", end = "20:00" });
+                            ranges.Add(new { weekday = (int)day, start = "12:00", end = "20:00" });
                         }
                     }
+                    else if (key == "ortho")
+                    {
+                        ranges.Add(new { weekday = (int)day, start = "14:00", end = "21:00" });
+                    }
+                    else
+                    {
+                        ranges.Add(new { weekday = (int)day, start = "09:00", end = "13:00" });
+                        ranges.Add(new { weekday = (int)day, start = "16:00", end = "20:00" });
+                    }
+                }
 
-                    var url = $"/api/manager/doctors/{doctor.StaffId}/availability/{weekStart:yyyy-MM-dd}";
-                    var draft = await w.Manager.PutAsync(url, new { ranges });
-                    await w.Manager.PostAsync(url + "/publish", null, draft.Ver());
+                await w.Manager.PutAsync($"/api/manager/doctors/{doctor.StaffId}/working-hours", new { ranges });
+                w.Bump("doctor working schedules");
+            }
+
+            // One exception: next week gp2 is off on Thursday (a published week replaces the standing hours for its seven days).
+            var weekStart = w.Time.Today.AddDays(7);
+            var exception = new List<object>();
+            for (var d = 0; d < 7; d++)
+            {
+                var date = weekStart.AddDays(d);
+                if (date.DayOfWeek is not (DayOfWeek.Friday or DayOfWeek.Thursday))
+                {
+                    exception.Add(new { date, start = "09:00", end = "13:00" });
+                    exception.Add(new { date, start = "16:00", end = "20:00" });
                 }
             }
+
+            var url = $"/api/manager/doctors/{w.Doctor("gp2").StaffId}/availability/{weekStart:yyyy-MM-dd}";
+            var draft = await w.Manager.PutAsync(url, new { ranges = exception });
+            await w.Manager.PostAsync(url + "/publish", null, draft.Ver());
+            w.Bump("published exception weeks");
         });
     }
 

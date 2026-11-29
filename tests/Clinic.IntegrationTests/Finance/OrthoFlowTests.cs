@@ -169,22 +169,27 @@ public sealed class OrthoFlowTests(ApiFixture fixture)
         Assert.Contains(dashboard.GetProperty("tomorrowsOrthoInstallments").EnumerateArray(), i => i.GetProperty("installmentId").GetGuid() == target.Id());
     }
 
-    [Fact] // F4.12 / FR-CRM-005: Remaining Balance and Ortho Installment follow-ups reference the patient's own charge / installment
-    public async Task Outstanding_follow_ups_reference_the_patients_own_charge()
+    [Fact] // Owner decision 2026-11-03: no manual «قسط تقويم» / remaining-balance follow-up — the installments and the balance themselves stay
+    public async Task Ortho_installments_are_followed_through_the_finance_records_not_manual_follow_ups()
     {
         using var o = await FinalizedOrthoAsync();
         var installment = Installments(await ViewAsync(o.W.SalesClient, o.CaseId))[0];
         var due = DateTime.UtcNow.AddDays(1).ToString("yyyy-MM-dd");
-        var balance = await Http.JsonAsync(await o.W.SalesClient.PostAsync("/api/sales/follow-ups",
-            new { followUpType = "RemainingBalance", patientId = o.W.Patient.Id, dueDate = due, chargeId = o.ChargeId }), HttpStatusCode.Created);
-        Assert.Equal(o.ChargeId, balance.GetProperty("chargeId").GetGuid());
-        await Http.JsonAsync(await o.W.SalesClient.PostAsync("/api/sales/follow-ups",
-            new { followUpType = "OrthoInstallment", patientId = o.W.Patient.Id, dueDate = due, installmentId = installment.Id() }), HttpStatusCode.Created);
+        foreach (var body in new object[]
+                 {
+                     new { followUpType = "OrthoInstallment", patientId = o.W.Patient.Id, dueDate = due, installmentId = installment.Id() },
+                     new { followUpType = "RemainingBalance", patientId = o.W.Patient.Id, dueDate = due, chargeId = o.ChargeId },
+                 })
+        {
+            var response = await o.W.SalesClient.PostAsync("/api/sales/follow-ups", body);
+            Assert.True(response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed, $"{(int)response.StatusCode}");
+        }
 
-        var stranger = await PatientFixtures.RegisterAsync(o.W.SalesClient);
-        Assert.Contains("invalid", (await Http.ProblemAsync(await o.W.SalesClient.PostAsync("/api/sales/follow-ups",
-            new { followUpType = "RemainingBalance", patientId = stranger.Id, dueDate = due, chargeId = o.ChargeId }), HttpStatusCode.BadRequest)).FieldCodes("chargeId"));
-        await Http.ProblemAsync(await o.W.SalesClient.PostAsync("/api/sales/follow-ups",
-            new { followUpType = "RemainingBalance", patientId = o.W.Patient.Id, dueDate = due, chargeId = o.ChargeId, installmentId = installment.Id() }), HttpStatusCode.BadRequest);
+        Assert.Equal(0, await fixture.Database.ScalarAsync<long>($"SELECT count(*) FROM crm.follow_ups WHERE patient_id = '{o.W.Patient.Id}'"));
+
+        // Sales still follows the debt where it lives: the installment schedule and the orthodontic remaining balance.
+        Assert.Equal(5, Installments(await ViewAsync(o.W.SalesClient, o.CaseId)).Count);
+        var split = await Http.JsonAsync(await o.W.SalesClient.GetAsync("/api/sales/outstanding-balances"));
+        Assert.Contains(split.GetProperty("orthodontics").GetProperty("patients").EnumerateArray(), p => p.GetProperty("patient").Id() == o.W.Patient.Id);
     }
 }

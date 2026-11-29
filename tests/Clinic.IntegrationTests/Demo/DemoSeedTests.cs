@@ -70,7 +70,7 @@ public sealed class DemoSeedTests(DemoSeedFixture demo) : IClassFixture<DemoSeed
                (SELECT count(*) FROM expenses.clinic_expenses)
         """));
 
-    [Fact] // the demo clinic has 8 Doctors (1 surgeon, 1 orthodontist, 6 general), 3 Sales, 4 Assistants and only three roles of account
+    [Fact] // the demo clinic has 8 Doctors (1 surgeon, 1 orthodontist, 6 general), 3 Sales, 4 Assistants and one Moderator account
     public async Task The_staff_structure_matches_the_clinic()
     {
         Assert.Equal(new[] { "جراحة الفم والأسنان:1", "تقويم الأسنان:1", "طب أسنان عام:6" }.Order(),
@@ -79,8 +79,8 @@ public sealed class DemoSeedTests(DemoSeedFixture demo) : IClassFixture<DemoSeed
         Assert.Equal(4, await Db.ScalarAsync<long>("SELECT count(*) FROM staff.assistants"));
         Assert.Equal(1, await Db.ScalarAsync<long>("SELECT count(*) FROM staff.doctors WHERE NOT is_active"));
         Assert.Equal(1, await Db.ScalarAsync<long>("SELECT count(*) FROM staff.sales_employees WHERE NOT is_active"));
-        // Assistants have no account: users = 1 Manager + 8 Doctors + 3 Sales.
-        Assert.Equal(12, await Db.ScalarAsync<long>("SELECT count(*) FROM identity.users"));
+        // Assistants have no account: users = 1 Manager + 8 Doctors + 3 Sales + 1 Moderator (Owner decision 2026-11-03).
+        Assert.Equal(13, await Db.ScalarAsync<long>("SELECT count(*) FROM identity.users"));
     }
 
     [Fact] // doctor.demo and sales.demo are linked to real staff records; the three demo accounts sign in
@@ -89,12 +89,30 @@ public sealed class DemoSeedTests(DemoSeedFixture demo) : IClassFixture<DemoSeed
         Assert.Equal(1, await Db.ScalarAsync<long>("SELECT count(*) FROM staff.doctors d JOIN identity.users u ON u.id = d.user_id WHERE u.user_name = 'doctor.demo' AND d.is_active"));
         Assert.Equal(1, await Db.ScalarAsync<long>("SELECT count(*) FROM staff.sales_employees s JOIN identity.users u ON u.id = s.user_id WHERE u.user_name = 'sales.demo' AND s.is_active"));
 
-        foreach (var (user, role) in new[] { ("manager", "MANAGER"), ("doctor.demo", "DOCTOR"), ("sales.demo", "SALES_RECEPTION") })
+        foreach (var (user, role) in new[] { ("manager", "MANAGER"), ("doctor.demo", "DOCTOR"), ("sales.demo", "SALES_RECEPTION"), ("moderator.demo", "MODERATOR") })
         {
             using var client = await demo.LoginAsync(user);
             var me = await Http.JsonAsync(await client.GetAsync("/api/me"));
             Assert.Equal(role, me.GetProperty("role").GetString());
         }
+
+        // The Moderator has no staff record and owns no clinical or financial work: it only registered the Leads and the direct
+        // patients, each assigned to a Sales employee (Lead-converted patients keep their Lead's Original Sales and no responsible one).
+        Assert.Equal(0, await Db.ScalarAsync<long>("""
+            SELECT (SELECT count(*) FROM staff.sales_employees s JOIN identity.users u ON u.id = s.user_id WHERE u.user_name = 'moderator.demo')
+                 + (SELECT count(*) FROM staff.doctors d JOIN identity.users u ON u.id = d.user_id WHERE u.user_name = 'moderator.demo')
+            """));
+        Assert.Equal(0, await Db.ScalarAsync<long>("""
+            SELECT count(*) FROM crm.leads l JOIN identity.users u ON u.id = l.created_by_user_id WHERE u.user_name <> 'moderator.demo'
+            """));
+        Assert.Equal(0, await Db.ScalarAsync<long>("""
+            SELECT count(*) FROM patients.patient_contacts c
+            WHERE (c.patient_source = 'WalkIn') <> (c.responsible_sales_employee_id IS NOT NULL)
+            """));
+        Assert.Equal(0, await Db.ScalarAsync<long>("""
+            SELECT (SELECT count(*) FROM scheduling.appointments a JOIN identity.users u ON u.id = a.created_by_user_id WHERE u.user_name = 'moderator.demo')
+                 + (SELECT count(*) FROM finance.payments p JOIN identity.users u ON u.id = p.received_by_user_id WHERE u.user_name = 'moderator.demo')
+            """));
     }
 
     [Fact] // every frozen status has a demo example
@@ -102,11 +120,13 @@ public sealed class DemoSeedTests(DemoSeedFixture demo) : IClassFixture<DemoSeed
     {
         Assert.Equal(["Cancelled", "Completed", "Confirmed", "InTreatment", "NoShow", "Rescheduled", "Scheduled"],
             (await Db.ColumnAsync("SELECT DISTINCT status FROM scheduling.appointments ORDER BY 1")));
-        Assert.Equal(["Contacted", "FollowedUp", "New", "NoResponse"], await Db.ColumnAsync("SELECT DISTINCT status FROM crm.follow_ups ORDER BY 1"));
+        Assert.Equal(0, await Db.ScalarAsync<long>("SELECT count(*) FROM crm.follow_ups")); // no manual follow-ups (owner decision 2026-11-03)
         Assert.Equal(["Booked", "CallLater", "Contacted", "Converted", "Interested", "New", "NoAnswer", "NotInterested"],
             await Db.ColumnAsync("SELECT DISTINCT status FROM crm.leads ORDER BY 1"));
         Assert.Equal(["Finalized", "InProgress"], await Db.ColumnAsync("SELECT DISTINCT status FROM clinical.visits ORDER BY 1"));
-        Assert.Equal(11, await Db.ScalarAsync<long>("SELECT count(DISTINCT category_id) FROM expenses.clinic_expenses"));
+        // Operating costs across the clinic's categories (Owner decision 2026-11-01), the item itself in the description.
+        Assert.Superset(new HashSet<string> { "مستلزمات طبية", "مواد تعقيم ومكافحة العدوى", "أدوية", "مسكنات", "مواد حشو", "غاز", "صيانة وإصلاح", "كهرباء" },
+            (await Db.ColumnAsync("SELECT DISTINCT c.name FROM expenses.clinic_expenses e JOIN expenses.expense_categories c ON c.id = e.category_id")).ToHashSet());
 
         using var sales = await demo.LoginAsync("sales.demo");
         foreach (var state in new[] { "Pending", "Sent", "Submitted" })
@@ -180,8 +200,9 @@ public sealed class DemoSeedTests(DemoSeedFixture demo) : IClassFixture<DemoSeed
             await Raw(doctor, $"/api/doctor/patients/{patientId}"),
             await Raw(doctor, "/api/doctor/queue"),
             await Raw(doctor, $"/api/doctor/schedule?weekStart={DateOnly.FromDateTime(DateTime.UtcNow):yyyy-MM-dd}"),
-            await Raw(doctor, "/api/doctor/me/work-items"),
+            await Raw(doctor, "/api/doctor/today"),
             await Raw(doctor, $"/api/doctor/patients/{patientId}/timeline"),
+            await Raw(doctor, $"/api/doctor/patients/{patientId}/medical-history"),
         };
         foreach (var view in doctorViews)
         {
@@ -208,14 +229,81 @@ public sealed class DemoSeedTests(DemoSeedFixture demo) : IClassFixture<DemoSeed
         {
             Assert.DoesNotContain(clinicalNote!, view);
             Assert.DoesNotContain("تقييم العظم المتاح", view);   // Doctor referral notes
-            Assert.DoesNotContain("Ibuprofen", view);            // prescription details
+            Assert.DoesNotContain("Brufen", view);               // prescription details
             Assert.DoesNotContain("canalNumber", view);          // root canal measurements
         }
 
         Assert.Equal(HttpStatusCode.Forbidden, (await sales.GetAsync($"/api/doctor/visits/{visitId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await doctor.GetAsync("/api/doctor/me/work-items")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await doctor.GetAsync("/api/doctor/me/payroll")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await sales.GetAsync("/api/sales/me/payroll")).StatusCode); // no «راتبي» self-view
         Assert.Equal(HttpStatusCode.Forbidden, (await doctor.GetAsync("/api/sales/dashboard")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await doctor.GetAsync("/api/manager/dashboard")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await sales.GetAsync("/api/manager/dashboard")).StatusCode);
+    }
+
+    [Fact] // the Doctor's Patients page and prescription builder (Owner decision 2026-11-01): more than one page of recent patients,
+           // catalog prescription items and one explicit custom item
+    public async Task The_doctor_patients_page_and_structured_prescriptions_have_data()
+    {
+        using var doctor = await demo.LoginAsync("doctor.demo");
+        var recent = await Http.JsonAsync(await doctor.GetAsync("/api/doctor/patients/recent"));
+        Assert.Equal(10, recent.GetProperty("items").GetArrayLength());
+        Assert.True(recent.GetProperty("totalCount").GetInt32() > 10, "«عرض المزيد» has a second page");
+        Assert.Contains(recent.GetProperty("items").EnumerateArray(), p => p.GetProperty("lastTreatments").GetArrayLength() > 0);
+
+        Assert.True(await Db.ScalarAsync<long>("SELECT count(DISTINCT catalog_code) FROM prescriptions.prescription_items") >= 5);
+        Assert.Equal(0, await Db.ScalarAsync<long>("SELECT count(*) FROM prescriptions.prescription_items WHERE catalog_code IS NULL"));
+        Assert.Equal(1, await Db.ScalarAsync<long>("SELECT count(*) FROM prescriptions.local_medications"));
+
+        // The clinic-added medicine is listed in the catalog of every Doctor and prescribed with its local code.
+        var catalog = await Http.JsonAsync(await doctor.GetAsync("/api/doctor/prescription-catalog"));
+        var local = catalog.GetProperty("products").EnumerateArray().Single(p => p.GetProperty("local").GetBoolean());
+        Assert.Equal("Tantum Verde", local.GetProperty("brand").GetString());
+        var code = local.GetProperty("code").GetString()!;
+        var patientId = await Db.ScalarAsync<Guid>(
+            $"SELECT p.patient_id FROM prescriptions.prescriptions p JOIN prescriptions.prescription_items i ON i.prescription_id = p.id WHERE i.catalog_code = '{code}' LIMIT 1");
+        using var surgeon = await demo.LoginAsync("dr.hisham");
+        var items = (await Http.JsonAsync(await surgeon.GetAsync($"/api/doctor/patients/{patientId}/prescriptions"))).EnumerateArray()
+            .SelectMany(p => p.GetProperty("items").EnumerateArray()).ToList();
+        Assert.Contains(items, i => i.GetProperty("catalogCode").GetString() == "augmentin-tab" && !i.GetProperty("isCustom").GetBoolean());
+        Assert.Contains(items, i => i.GetProperty("catalogCode").GetString() == code && i.GetProperty("medicationName").GetString() == "Tantum Verde 0.15%");
+    }
+
+    [Fact] // the Doctor module scenarios (Owner decision 2026-10-31): standing schedules, live day, every procedure path, months, next appointments
+    public async Task The_doctor_module_scenarios_are_present()
+    {
+        Assert.Equal(8, await Db.ScalarAsync<long>("SELECT count(*) FROM scheduling.doctor_working_schedules"));
+        Assert.Equal(1, await Db.ScalarAsync<long>("SELECT count(*) FROM scheduling.availability_weeks WHERE status = 'Published'"));
+
+        using var doctor = await demo.LoginAsync("doctor.demo");
+        var today = await Http.JsonAsync(await doctor.GetAsync("/api/doctor/today"));
+        Assert.True(today.GetProperty("queue").GetArrayLength() >= 2, "patients waiting now");
+        var statuses = today.GetProperty("appointments").EnumerateArray().Select(a => a.GetProperty("status").GetString()).ToHashSet();
+        Assert.Superset(new HashSet<string?> { "Confirmed", "Completed", "InTreatment" }, statuses);
+        var week = await Http.JsonAsync(await doctor.GetAsync($"/api/doctor/schedule?weekStart={DateOnly.FromDateTime(DateTime.UtcNow):yyyy-MM-dd}"));
+        Assert.Equal(12, week.GetProperty("workingHours").GetArrayLength()); // two shifts on six days, set by the Manager
+
+        var procedures = await Db.ColumnAsync("SELECT DISTINCT t.code FROM clinical.treatment_cases c JOIN clinical.procedure_types t ON t.id = c.procedure_type_id");
+        Assert.Superset(new HashSet<string>
+        {
+            "RootCanal", "Filling", "Extraction", "PediatricPulpotomy", "PediatricOther", "Implant", "FixedProsthetics", "RemovableProsthetics",
+            "ScalingCleaning", "LaserBleaching", "Orthodontics", "Other",
+        }, procedures.ToHashSet());
+
+        Assert.Equal(["10", "6"], await Db.ColumnAsync(
+            "SELECT months::text FROM finance.installment_plan_revisions WHERE months IS NOT NULL ORDER BY months::text"));
+        using var sales = await demo.LoginAsync("sales.demo");
+        var crownPatient = await Db.ScalarAsync<Guid>("""
+            SELECT r.patient_id FROM finance.installment_plan_revisions r WHERE r.months = 6
+            """);
+        var plan = (await Http.JsonAsync(await sales.GetAsync($"/api/sales/patients/{crownPatient}/balance"))).GetProperty("installmentPlans").EnumerateArray().Single();
+        Assert.Equal("700.00", plan.GetProperty("monthlyAmount").GetString());
+        Assert.Equal("Paid", plan.GetProperty("installments")[0].GetProperty("status").GetString());
+        Assert.DoesNotContain("1200", plan.GetRawText());
+
+        Assert.Equal(2, await Db.ScalarAsync<long>(
+            "SELECT count(*) FROM scheduling.appointments WHERE reason IN ('التركيب النهائي', 'تسجيل العلاقة الفكية') AND kind = 'Standard'"));
     }
 
     [Fact] // the frozen dashboards: Manager live figures, exactly the eight Sales items, no Doctor dashboard route
@@ -229,7 +317,7 @@ public sealed class DemoSeedTests(DemoSeedFixture demo) : IClassFixture<DemoSeed
         var items = (await Http.JsonAsync(await sales.GetAsync("/api/sales/dashboard"))).EnumerateObject().Select(p => p.Name).Order().ToArray();
         Assert.Equal(new[]
         {
-            "feedbackRequestsToSend", "newLeads", "newReferrals", "outstandingBalances", "pendingFollowUps", "today", "todaysAppointments",
+            "newLeads", "newReferrals", "outstandingBalances", "patientsWithoutFeedback", "today", "todaysAppointments",
             "tomorrowsAppointments", "tomorrowsOrthoInstallments",
         }.Order(), items);
 

@@ -43,7 +43,11 @@ public static class Task4
 
         if (fixedLab is not null)
         {
-            await Http.JsonAsync(await doctor.PostAsync($"/api/doctor/fixed-lab/{caseId}", new { amount = fixedLab }), HttpStatusCode.Created);
+            // An Implant's cost is its three parts (Owner decision 2026-11-27: Crown / Abutment / Screw; here all of it on the Crown); prosthetics keep one amount.
+            object body = procedureCode == "Implant"
+                ? new { crownAmount = fixedLab, abutmentAmount = "0.00", screwAmount = "0.00" }
+                : new { amount = fixedLab };
+            await Http.JsonAsync(await doctor.PostAsync($"/api/doctor/fixed-lab/{caseId}", body), HttpStatusCode.Created);
         }
 
         await Task3.FinalizeAsync(doctor, visit.Id());

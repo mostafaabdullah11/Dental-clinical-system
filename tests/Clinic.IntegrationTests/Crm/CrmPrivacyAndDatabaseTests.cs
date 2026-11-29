@@ -38,8 +38,8 @@ public sealed class CrmPrivacyAndDatabaseTests(ApiFixture fixture)
         var responsible = await fixture.CreateSalesAsync(manager);
         using var sales = await fixture.LoginAsync(original.UserName);
         var lead = await CrmFixtures.CreateLeadAsync(sales, phone: LeadPhone, notes: LeadNotes);
-        var followUp = await CrmFixtures.CreateFollowUpAsync(sales, "Lead", leadId: lead.Id(), notes: FollowUpNotes);
-        await Http.ExpectAsync(await sales.PostAsync($"/api/sales/follow-ups/{followUp.Id()}/contact-attempts", new { outcome = "x", notes = AttemptNotes }), HttpStatusCode.Created);
+        var followUp = await CrmFixtures.SeedFollowUpAsync(fixture.Database, original.StaffId, original.UserId, "Lead", leadId: lead.Id(), notes: FollowUpNotes);
+        await Http.ExpectAsync(await manager.PostAsync($"/api/sales/follow-ups/{followUp}/contact-attempts", new { outcome = "x", notes = AttemptNotes }), HttpStatusCode.Created);
         var moved = await Http.JsonAsync(await manager.PostAsync($"/api/manager/leads/{lead.Id()}/reassign", new { salesEmployeeId = responsible.StaffId }, lead.Version()));
         using var salesResponsible = await fixture.LoginAsync(responsible.UserName);
         var converted = await Http.JsonAsync(await salesResponsible.PostAsync($"/api/sales/leads/{lead.Id()}/convert",
@@ -58,15 +58,13 @@ public sealed class CrmPrivacyAndDatabaseTests(ApiFixture fixture)
             client.PostAsync("/api/sales/leads", new { name = "x" }),
             client.PutAsync($"/api/sales/leads/{lead.Id()}", new { name = "x", status = "New" }, "\"1\""),
             client.PostAsync($"/api/sales/leads/{lead.Id()}/convert", CrmFixtures.Conversion(), "\"1\""),
-            client.GetAsync("/api/sales/follow-ups"),
-            client.GetAsync($"/api/sales/follow-ups/{followUp.Id()}"),
-            client.PostAsync("/api/sales/follow-ups", new { followUpType = "Lead", leadId = lead.Id(), dueDate = "2026-11-05" }),
-            client.PostAsync($"/api/sales/follow-ups/{followUp.Id()}/contact-attempts", new { outcome = "x" }),
+            client.GetAsync($"/api/sales/follow-ups/{followUp}"),
+            client.PostAsync($"/api/sales/follow-ups/{followUp}/contact-attempts", new { outcome = "x" }),
             client.GetAsync("/api/manager/leads"),
             client.GetAsync("/api/manager/leads?unassigned=true"),
             client.GetAsync("/api/manager/follow-ups?unassigned=true"),
             client.PostAsync($"/api/manager/leads/{lead.Id()}/reassign", new { salesEmployeeId = original.StaffId }, "\"1\""),
-            client.PostAsync($"/api/manager/follow-ups/{followUp.Id()}/assign", new { salesEmployeeId = original.StaffId }, "\"1\""),
+            client.PostAsync($"/api/manager/follow-ups/{followUp}/assign", new { salesEmployeeId = original.StaffId }, "\"1\""),
         };
         var bodies = new List<string>();
         foreach (var call in crmCalls)
@@ -136,7 +134,7 @@ public sealed class CrmPrivacyAndDatabaseTests(ApiFixture fixture)
     {
         Assert.Equal(
         [
-            "Crm.FollowUps.Manage|MANAGER", "Crm.FollowUps.Manage|SALES_RECEPTION", "Crm.Leads.Manage|MANAGER",
+            "Crm.FollowUps.Manage|MANAGER", "Crm.Leads.Create|MANAGER", "Crm.Leads.Create|SALES_RECEPTION", "Crm.Leads.Manage|MANAGER",
             "Crm.Leads.Manage|SALES_RECEPTION", "Crm.Leads.ViewAll|MANAGER", "Crm.Leads.ViewOwn|SALES_RECEPTION",
             "Crm.Referrals.Create|DOCTOR", "Crm.Referrals.Create|MANAGER", "Crm.Referrals.Read.Clinical|DOCTOR",
             "Crm.Referrals.Read.Clinical|MANAGER", "Crm.Referrals.Read.Sales|MANAGER", "Crm.Referrals.Read.Sales|SALES_RECEPTION",
@@ -149,7 +147,13 @@ public sealed class CrmPrivacyAndDatabaseTests(ApiFixture fixture)
 
         var routes = EndpointAuthorizationValidator.Describe(fixture.Factory.Services.GetRequiredService<EndpointDataSource>());
         var crm = routes.Where(r => r.Route.Contains("/leads", StringComparison.Ordinal) || r.Route.Contains("/follow-ups", StringComparison.Ordinal)).ToList();
-        Assert.Equal(14, crm.Count);
+        // Owner decisions 2026-11-03: the Sales follow-up list and create routes are gone; the Moderator Lead intake is added. Owner
+        // decision 2026-11-13: the Lead workflow adds the summary, the name edit and the contact history (read / record). Owner decision
+        // 2026-11-21: the registration-day calendars (Sales own Leads, Manager all Leads), and the Manager's figures of the shared Leads
+        // page (/api/manager/leads/summary, Sales / Manager unification). Owner decision 2026-11-27: the Lead form's yes / no duplicate
+        // check for Sales / the Manager (/api/sales/leads/phone-check, Crm.Leads.Create).
+        Assert.Equal(21, crm.Count);
+        Assert.DoesNotContain(crm, r => r.Route == "/api/sales/follow-ups");
         Assert.All(crm, r => Assert.Equal("permission", r.Kind));
         Assert.All(crm, r => Assert.All(r.PermissionKeys, k => Assert.Contains(k, PermissionKeys.ContactBearing)));
         Assert.DoesNotContain(crm, r => r.Route.StartsWith("/api/doctor/", StringComparison.Ordinal));
@@ -221,7 +225,7 @@ public sealed class CrmPrivacyAndDatabaseTests(ApiFixture fixture)
         var s1 = await fixture.CreateSalesAsync(manager);
         using var sales = await fixture.LoginAsync(s1.UserName);
         var patient = await PatientFixtures.RegisterAsync(sales);
-        var due = await CrmFixtures.CreateFollowUpAsync(sales, patientId: patient.Id, dueDate: "2026-02-01", notes: "worker must not read");
+        var due = await CrmFixtures.SeedFollowUpAsync(fixture.Database, s1.StaffId, s1.UserId, patientId: patient.Id, dueDate: "2026-02-01", notes: "worker must not read");
 
         Assert.Equal("42501", await fixture.Database.TryExecuteAsync("SELECT notes FROM crm.follow_ups LIMIT 1", "clinic_worker"));
         Assert.Equal("42501", await fixture.Database.TryExecuteAsync("SELECT result FROM crm.follow_ups LIMIT 1", "clinic_worker"));
@@ -241,7 +245,7 @@ public sealed class CrmPrivacyAndDatabaseTests(ApiFixture fixture)
         }
 
         Assert.Equal($"PendingFollowUp|{s1.UserId}", await fixture.Database.ScalarAsync<string>(
-            $"SELECT notification_type || '|' || recipient_user_id FROM notifications.notifications WHERE related_entity_id = '{due.Id()}'"));
+            $"SELECT notification_type || '|' || recipient_user_id FROM notifications.notifications WHERE related_entity_id = '{due}'"));
     }
 
     /// <summary>The module composition a Worker host uses, connected as clinic_worker.</summary>

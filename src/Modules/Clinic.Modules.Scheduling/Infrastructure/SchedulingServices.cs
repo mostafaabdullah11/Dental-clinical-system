@@ -96,8 +96,27 @@ internal sealed class AppointmentLifecycle(DbContext db, IAuditWriter audit, ICu
 /// </summary>
 internal sealed class AppointmentCommands(
     DbContext db, IAuditWriter audit, ICurrentActor actor, IClock clock, ClinicCalendar calendar,
-    IDoctorDirectory doctors, IPatientDirectory patients, INotificationQueue notifications)
+    IDoctorDirectory doctors, IPatientDirectory patients, INotificationQueue notifications, AppointmentNotices notices)
 {
+    /// <summary>
+    /// Saves the pending change and writes its operational notification in one transaction (the caller's when it has one), so a
+    /// change that fails notifies nobody.
+    /// </summary>
+    private async Task SaveWithNoticeAsync(Func<Task> notice, CancellationToken ct)
+    {
+        if (db.Database.CurrentTransaction is not null)
+        {
+            await db.SaveChangesAsync(ct);
+            await notice();
+            return;
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.SaveChangesAsync(ct);
+        await notice();
+        await transaction.CommitAsync(ct);
+    }
+
     public async Task<Appointment> BookAsync(Guid patientId, Guid doctorId, DateTimeOffset startAt, short duration, string reason,
         string? salesNotes, string kind, CancellationToken ct)
     {
@@ -115,7 +134,7 @@ internal sealed class AppointmentCommands(
         db.Set<Appointment>().Add(appointment);
         audit.Add(new AuditEvent("scheduling.appointment.booked", "scheduling.appointments", appointment.Id.ToString(),
             NewValue: new { appointment.DoctorId, appointment.StartAt, appointment.DurationMinutes, appointment.Kind }));
-        await db.SaveChangesAsync(ct);
+        await SaveWithNoticeAsync(() => notices.BookedAsync(appointment, ct), ct);
         return appointment;
     }
 
@@ -150,6 +169,11 @@ internal sealed class AppointmentCommands(
         audit.Add(new AuditEvent("scheduling.appointment.status_changed", "scheduling.appointments", id.ToString(),
             PreviousValue: new { status = previous }, NewValue: new { status = target }, Reason: reason));
         await db.SaveChangesAsync(ct);
+        if (target == AppointmentStatuses.Cancelled)
+        {
+            await notices.CancelledAsync(appointment, ct);
+        }
+
         await transaction.CommitAsync(ct);
         return appointment;
     }
@@ -159,7 +183,7 @@ internal sealed class AppointmentCommands(
     /// The unique index on that column guarantees only one of two concurrent reschedules succeeds.
     /// </summary>
     public async Task<Appointment> RescheduleAsync(Appointment old, Guid doctorId, DateTimeOffset startAt, short duration, string? newReason,
-        string rescheduleReason, CancellationToken ct)
+        string rescheduleReason, CancellationToken ct, SalesNotesChange? salesNotes = null)
     {
         if (!AppointmentStatuses.IsOpen(old.Status))
         {
@@ -175,7 +199,8 @@ internal sealed class AppointmentCommands(
         old.StatusChangedAt = clock.UtcNow;
         old.StatusChangedByUserId = actor.UserId;
         old.StatusChangeReason = rescheduleReason;
-        var next = NewAppointment(old.PatientId, doctorId, startAt, duration, newReason ?? old.Reason, old.SalesNotes, old.Kind, old.Id);
+        var next = NewAppointment(old.PatientId, doctorId, startAt, duration, newReason ?? old.Reason, salesNotes is null ? old.SalesNotes : salesNotes.Value,
+            old.Kind, old.Id);
         db.Set<Appointment>().Add(next);
         await notifications.CancelPendingAsync(NotificationEntityTypes.Appointment, old.Id, ct);
         audit.Add(new AuditEvent("scheduling.appointment.rescheduled", "scheduling.appointments", old.Id.ToString(),
@@ -183,7 +208,7 @@ internal sealed class AppointmentCommands(
             NewValue: new { newAppointmentId = next.Id, next.DoctorId, next.StartAt, next.DurationMinutes }, Reason: rescheduleReason));
         try
         {
-            await db.SaveChangesAsync(ct);
+            await SaveWithNoticeAsync(() => notices.RescheduledAsync(next, ct), ct);
         }
         catch (DbUpdateException e) when (DbErrors.IsUniqueViolation(e, "ix_appointments_previous_appointment_id"))
         {
@@ -200,7 +225,7 @@ internal sealed class AppointmentCommands(
         db.Set<Appointment>().Add(appointment);
         audit.Add(new AuditEvent("scheduling.appointment.follow_up_created", "scheduling.appointments", appointment.Id.ToString(),
             NewValue: new { appointment.DoctorId, appointment.StartAt, appointment.DurationMinutes, appointment.Kind }));
-        await db.SaveChangesAsync(ct);
+        await SaveWithNoticeAsync(() => notices.DoctorNextAsync(appointment, ct), ct);
         return appointment.Id;
     }
 
@@ -356,3 +381,6 @@ internal sealed class AppointmentTimelineSource(DbContext db) : IPatientTimeline
             .ToListAsync(cancellationToken);
     }
 }
+
+/// <summary>A replacement of the Sales notes carried to a rescheduled appointment (null Value = cleared). Absent = the old notes are kept.</summary>
+internal sealed record SalesNotesChange(string? Value);

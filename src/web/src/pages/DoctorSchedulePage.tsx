@@ -1,145 +1,184 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { api } from '../api/client';
-import { appointmentKindLabels, type DoctorQueueItem, type DoctorSchedule, type VisitDetail } from '../api/task3';
+import { type DoctorSchedule } from '../api/task3';
 import { useAuth } from '../auth/AuthContext';
 import { ErrorBanner } from '../components/Form';
-import { AppointmentStatusBadge } from '../components/ui';
+import { AppointmentStatusBadge, Badge, EmptyState, LoadError, Loading, PageHeader, Section } from '../components/ui';
 import { formatAge } from '../lib/patients';
-import { addDays, clinicLocalToIso, clinicToday, formatClinicTime, formatDate } from '../lib/time';
+import { weekdayLabels, weekdayOrder } from '../lib/procedures';
+import { addDays, clinicLocalToIso, clinicToday, formatClinicTime, formatDate, isoToClinicLocal } from '../lib/time';
 import { useLoad } from '../lib/useLoad';
+import { useDoctorLive } from '../live/DoctorLive';
 
-/** FR-SCH-011 / FR-CLN-001 (Doctor): today's arrived patients (derived queue) and starting the Visit from it. */
+/** FR-SCH-011 (Doctor): today's arrived patients, live from the Reception handoff, and starting the Visit from it. */
 export function DoctorQueuePage() {
   const { me } = useAuth();
-  const navigate = useNavigate();
-  const { data, error, reload } = useLoad<DoctorQueueItem[]>('/api/doctor/queue');
-  const [startError, setStartError] = useState<unknown>(null);
+  const live = useDoctorLive();
+  const [error, setError] = useState<unknown>(null);
+  const zone = me?.clinicTimezone;
+  const queue = live?.today?.queue;
 
-  async function start(item: DoctorQueueItem) {
-    setStartError(null);
+  async function start(patientId: string, appointmentId: string) {
+    setError(null);
     try {
-      const visit = await api.post<VisitDetail>('/api/doctor/visits', { patientId: item.patient.id, appointmentId: item.appointmentId });
-      navigate(`/visits/${visit.id}`);
+      await live?.startVisit(patientId, appointmentId);
     } catch (e) {
-      setStartError(e);
-      void reload();
+      setError(e);
+      void live?.refresh();
     }
   }
 
   return (
-    <section>
-      <h1>قائمة الانتظار</h1>
-      <p className="hint">المرضى الذين سجّل الاستقبال حضورهم اليوم. بدء الزيارة ينقل الموعد إلى «قيد العلاج».</p>
+    <>
+      <PageHeader title="قائمة الانتظار" lead="المرضى الذين سجّل الاستقبال حضورهم اليوم، بترتيب الوصول. تتحدث القائمة تلقائياً." />
       <ErrorBanner error={error} />
-      <ErrorBanner error={startError} />
-      <button type="button" className="secondary" onClick={() => void reload()}>
-        تحديث
-      </button>
-      <table>
-        <thead>
-          <tr>
-            <th>وقت الحضور</th>
-            <th>موعد</th>
-            <th>المريض</th>
-            <th>العمر</th>
-            <th>السبب</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          {data?.map((q) => (
-            <tr key={q.appointmentId}>
-              <td>{formatClinicTime(q.arrivedAt, me?.clinicTimezone)}</td>
-              <td>
-                {formatClinicTime(q.startAt, me?.clinicTimezone)} ({q.durationMinutes} دقيقة)
-              </td>
-              <td>
-                <Link to={`/patients/${q.patient.id}`}>
-                  {q.patient.patientCode} — {q.patient.fullName}
+      {!queue ? (
+        <Loading />
+      ) : queue.length === 0 ? (
+        <Section title="لا أحد في الانتظار">
+          <EmptyState title="لا يوجد مرضى في الانتظار" hint="سيظهر المريض هنا فور تسجيل حضوره." icon="queue" brand />
+        </Section>
+      ) : (
+        <ul className="waiting-list">
+          {queue.map((q, index) => (
+            <li key={q.appointmentId} className="waiting-card">
+              <span className="waiting-order">{index + 1}</span>
+              <div className="waiting-main">
+                <Link to={`/patients/${q.patient.id}`} className="waiting-name">
+                  {q.patient.fullName}
                 </Link>
-              </td>
-              <td>{formatAge(q.patient.ageDisplay)}</td>
-              <td>{q.reason}</td>
-              <td>
-                <button type="button" onClick={() => void start(q)}>
-                  بدء الزيارة
+                <span className="muted">
+                  {q.patient.patientCode} · {formatAge(q.patient.ageDisplay)}
+                </span>
+                {q.reason && <span className="waiting-reason">{q.reason}</span>}
+              </div>
+              <div className="waiting-times">
+                <span>
+                  الموعد <strong className="time-cell">{formatClinicTime(q.startAt, zone)}</strong> ({q.durationMinutes} دقيقة)
+                </span>
+                <span>
+                  وصل <strong className="time-cell">{formatClinicTime(q.arrivedAt, zone)}</strong>
+                </span>
+              </div>
+              <div className="actions">
+                <button type="button" onClick={() => void start(q.patient.id, q.appointmentId)}>
+                  بدء الكشف
                 </button>
-              </td>
-            </tr>
+                <Link className="button secondary" to={`/patients/${q.patient.id}`}>
+                  ملف المريض
+                </Link>
+              </div>
+            </li>
           ))}
-        </tbody>
-      </table>
-      {data && data.length === 0 && <p className="hint">لا يوجد مرضى في الانتظار.</p>}
-    </section>
+        </ul>
+      )}
+    </>
   );
 }
 
-/** FR-SCH-009 / -014 (Doctor): the week's published availability and own appointments; reschedule only own follow-ups. */
+/**
+ * «جدولي» — read-only (Owner decision 2026-10-31): the working hours the Manager defined and the week's own appointments. The
+ * Doctor never edits working days or hours; only a follow-up the Doctor booked can be moved (FR-SCH-008).
+ */
 export function DoctorSchedulePage() {
   const { me } = useAuth();
   const zone = me?.clinicTimezone;
   const [weekStart, setWeekStart] = useState(() => clinicToday(zone));
   const { data, error, reload } = useLoad<DoctorSchedule>(`/api/doctor/schedule?weekStart=${weekStart}`);
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  const today = clinicToday(zone);
 
   return (
-    <section>
-      <h1>جدولي</h1>
-      <div className="card inline">
-        <button type="button" className="secondary" onClick={() => setWeekStart(addDays(weekStart, -7))}>
-          الأسبوع السابق
-        </button>
-        <input type="date" value={weekStart} onChange={(e) => setWeekStart(e.target.value)} />
-        <button type="button" className="secondary" onClick={() => setWeekStart(addDays(weekStart, 7))}>
-          الأسبوع التالي
-        </button>
-        {data && <span className="hint">{data.published ? 'الإتاحة منشورة' : 'لا توجد إتاحة منشورة لهذا الأسبوع'}</span>}
-      </div>
-      <ErrorBanner error={error} />
-      {data && days.map((d) => {
-        const ranges = data.ranges.filter((r) => r.date === d);
-        const appointments = data.appointments.filter((a) => toDay(a.startAt, zone) === d);
-        if (ranges.length === 0 && appointments.length === 0) {
-          return null;
-        }
-        return (
-          <div className="card" key={d}>
-            <h2>{formatDate(d)}</h2>
-            <p className="hint">الإتاحة: {ranges.map((r) => `${r.start.slice(0, 5)}–${r.end.slice(0, 5)}`).join('، ') || '—'}</p>
-            <table>
-              <tbody>
-                {appointments.map((a) => (
-                  <tr key={a.id}>
-                    <td>{formatClinicTime(a.startAt, zone)}</td>
-                    <td>{a.durationMinutes} دقيقة</td>
-                    <td>
-                      <Link to={`/patients/${a.patient.id}`}>
-                        {a.patient.patientCode} — {a.patient.fullName}
-                      </Link>
-                    </td>
-                    <td>{a.reason}</td>
-                    <td>{appointmentKindLabels[a.kind]}</td>
-                    <td>
-                      <AppointmentStatusBadge status={a.status} />
-                    </td>
-                    <td>{a.arrivedAt ? 'حضر' : ''}</td>
-                    <td>{a.canReschedule && <DoctorReschedule id={a.id} version={a.version} duration={a.durationMinutes} onDone={() => void reload()} />}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+    <>
+      <PageHeader title="جدولي" lead="ساعات العمل يحددها المدير. هذه الصفحة للعرض فقط." />
+      {error ? <LoadError error={error} /> : null}
+      {!data && !error && <Loading />}
+      {data && (
+        <>
+          <Section title="ساعات العمل الأسبوعية" sub="كما حددها المدير">
+            {data.workingHours.length === 0 ? (
+              <p className="body-pad hint">لم يحدد المدير ساعات عمل أسبوعية بعد.</p>
+            ) : (
+              <ul className="week-hours">
+                {weekdayOrder.map((d) => {
+                  const ranges = data.workingHours.filter((h) => h.weekday === d);
+                  return (
+                    <li key={d} className={ranges.length ? 'on' : 'off'}>
+                      <strong>{weekdayLabels[d]}</strong>
+                      {ranges.length ? <TimeRanges ranges={ranges} /> : <span>إجازة</span>}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Section>
+
+          <div className="week-nav">
+            <button type="button" className="secondary" onClick={() => setWeekStart(addDays(weekStart, -7))}>
+              الأسبوع السابق
+            </button>
+            <input type="date" value={weekStart} onChange={(e) => e.target.value && setWeekStart(e.target.value)} aria-label="بداية الأسبوع" />
+            <button type="button" className="secondary" onClick={() => setWeekStart(addDays(weekStart, 7))}>
+              الأسبوع التالي
+            </button>
+            <button type="button" className="ghost" onClick={() => setWeekStart(today)}>
+              اليوم
+            </button>
           </div>
-        );
-      })}
-    </section>
+
+          <div className="week-days">
+            {days.map((d) => {
+              const ranges = data.ranges.filter((r) => r.date === d);
+              const appointments = data.appointments.filter((a) => isoToClinicLocal(a.startAt, zone).slice(0, 10) === d);
+              return (
+                <section className={`day-card${d === today ? ' today' : ''}`} key={d}>
+                  <header>
+                    <strong>{formatDate(d)}</strong>
+                    <span className="hint">{ranges.length ? <TimeRanges ranges={ranges} /> : 'لا ساعات عمل'}</span>
+                  </header>
+                  {appointments.length === 0 ? (
+                    <p className="hint">لا مواعيد.</p>
+                  ) : (
+                    <ul className="day-appointments">
+                      {appointments.map((a) => (
+                        <li key={a.id}>
+                          <span className="time-cell">{formatClinicTime(a.startAt, zone)}</span>
+                          <span className="grow">
+                            <Link to={`/patients/${a.patient.id}`}>{a.patient.fullName}</Link>
+                            <span className="hint"> · {a.durationMinutes} د · {a.reason}</span>
+                          </span>
+                          <AppointmentStatusBadge status={a.status} />
+                          {a.arrivedAt && (a.status === 'Scheduled' || a.status === 'Confirmed') && <Badge tone="info">وصل</Badge>}
+                          {a.canReschedule && <DoctorReschedule id={a.id} version={a.version} duration={a.durationMinutes} onDone={() => void reload()} />}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+        </>
+      )}
+    </>
   );
 }
 
-function toDay(iso: string, zone: string | null | undefined): string {
-  return new Date(iso).toLocaleDateString('en-CA', { timeZone: zone ?? 'Africa/Cairo' });
+/** Each range is one left-to-right unit («09:00 – 13:00») so the RTL page never reorders the times. */
+function TimeRanges({ ranges }: { ranges: { start: string; end: string }[] }) {
+  return (
+    <span className="time-ranges">
+      {ranges.map((r) => (
+        <span key={r.start} className="ltr time-range">
+          {r.start.slice(0, 5)} – {r.end.slice(0, 5)}
+        </span>
+      ))}
+    </span>
+  );
 }
 
+/** FR-SCH-008: moving a follow-up the Doctor booked (never the working schedule). */
 function DoctorReschedule({ id, version, duration, onDone }: { id: string; version: string; duration: number; onDone: () => void }) {
   const { me } = useAuth();
   const [open, setOpen] = useState(false);
@@ -151,7 +190,7 @@ function DoctorReschedule({ id, version, duration, onDone }: { id: string; versi
   if (!open) {
     return (
       <button type="button" className="link" onClick={() => setOpen(true)}>
-        إعادة جدولة متابعتي
+        نقل موعد المتابعة
       </button>
     );
   }
@@ -169,12 +208,15 @@ function DoctorReschedule({ id, version, duration, onDone }: { id: string; versi
   }
 
   return (
-    <div className="inline wrap">
-      <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
-      <input type="number" min={1} max={480} value={minutes} onChange={(e) => setMinutes(e.target.value)} />
-      <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="السبب" />
+    <div className="inline wrap reschedule">
+      <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} aria-label="الموعد الجديد" />
+      <input type="number" min={1} max={480} value={minutes} onChange={(e) => setMinutes(e.target.value)} aria-label="المدة بالدقائق" className="short" />
+      <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="سبب النقل" />
       <button type="button" onClick={() => void save()} disabled={!start || !reason.trim()}>
         حفظ
+      </button>
+      <button type="button" className="ghost" onClick={() => setOpen(false)}>
+        إلغاء
       </button>
       <ErrorBanner error={error} />
     </div>

@@ -10,8 +10,21 @@ internal static class ClinicalModel
 
     private static string In(IEnumerable<string> values) => string.Join(", ", values.Select(v => $"'{v}'"));
 
-    public static void Configure(ModelBuilder model)
+    public static void Configure(ModelBuilder model, bool workspacePresence = true)
     {
+        if (!workspacePresence)
+        {
+            model.Ignore<DoctorWorkspacePresence>();
+        }
+        else model.Entity<DoctorWorkspacePresence>(e =>
+        {
+            e.ToTable("doctor_workspace_presence", Schema);
+            e.HasKey(x => new { x.DoctorId, x.PatientId });
+            e.HasOne<Visit>().WithMany().HasForeignKey(x => x.VisitId).OnDelete(DeleteBehavior.NoAction);
+            // The Daily Sheet reads the live rows: open and refreshed recently.
+            e.HasIndex(x => x.LastSeenAt).HasFilter("closed_at IS NULL");
+        });
+
         model.Entity<ProcedureType>(e =>
         {
             e.ToTable("procedure_types", Schema, t => t.HasCheckConstraint("ck_procedure_types_lab_model", $"lab_model IN ('{LabModels.General}', '{LabModels.Fixed}')"));

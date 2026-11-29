@@ -13,7 +13,8 @@ function toAnswers(intake: MedicalIntake): MedicalAnswers {
 }
 
 /**
- * Structured Medical History Intake (FR-MED-001/002/005). Sales / Manager collect and edit it; first save creates,
+ * Structured Medical History Intake (FR-MED-001/002/005). Sales / Manager collect and edit it (the Doctor reads it in the Patient
+ * Workspace, read-only); first save creates,
  * later saves replace with If-Match. Every flag is tri-state; "not answered" is sent as null, never as false.
  * The female-only questions are applied by staff when relevant; there is no sex field.
  */
@@ -88,50 +89,5 @@ export function MedicalIntakeEditor({ patientId }: { patientId: string }) {
       </Field>
       <button type="submit">حفظ الاستبيان</button>
     </form>
-  );
-}
-
-/** Read-only intake for Doctors (FR-MED-003). There is no Doctor write. */
-export function MedicalIntakeReadOnly({ patientId }: { patientId: string }) {
-  const [intake, setIntake] = useState<MedicalIntake | null>(null);
-  const [missing, setMissing] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-
-  useEffect(() => {
-    void (async () => {
-      try {
-        setIntake(await api.get<MedicalIntake>(`/api/doctor/patients/${patientId}/medical-history`));
-      } catch (e) {
-        if (e instanceof ApiError && e.status === 404) {
-          setMissing(true);
-        } else {
-          setError(e);
-        }
-      }
-    })();
-  }, [patientId]);
-
-  return (
-    <section className="card narrow">
-      <h2>التاريخ الطبي (للاطلاع فقط)</h2>
-      <ErrorBanner error={error} />
-      {missing && <p className="hint">لم يُسجَّل استبيان التاريخ الطبي لهذا المريض بعد.</p>}
-      {intake && (
-        <table>
-          <tbody>
-            {medicalQuestions.map((q) => (
-              <tr key={q.key}>
-                <th>{q.label}</th>
-                <td>{triStateLabel(intake[q.key])}</td>
-              </tr>
-            ))}
-            <tr>
-              <th>آخر زيارة لطبيب الأسنان</th>
-              <td>{intake.lastDentalVisit ?? 'لم تتم الإجابة'}</td>
-            </tr>
-          </tbody>
-        </table>
-      )}
-    </section>
   );
 }

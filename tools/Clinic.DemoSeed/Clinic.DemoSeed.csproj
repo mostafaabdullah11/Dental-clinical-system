@@ -24,4 +24,8 @@
     <None Include="..\..\deploy\db\*.sql" Link="deploy-db\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The script validation (Plan) is exercised directly by the regression tests. -->
+    <InternalsVisibleTo Include="Clinic.IntegrationTests" />
+  </ItemGroup>
 </Project>

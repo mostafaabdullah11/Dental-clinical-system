@@ -7,13 +7,15 @@ namespace Clinic.Modules.Crm.Domain;
 /// crm.leads (M, restricted A). C-Contact data. original_sales_employee_id is frozen attribution (no UPDATE grant);
 /// responsible_sales_employee_id is the operational owner (NULL = unassigned) and changes only by Manager assignment
 /// or the Sales-deactivation redistribution, each writing a responsibility_history row.
+/// Owner decision 2026-11-13: the name is optional (a Lead may arrive as a phone number only — it is never given a made-up name;
+/// a Lead always has a name or a phone); <c>last_contact_*</c> repeat the newest <see cref="LeadContactAttempt"/> for the list.
 /// </summary>
 [ContactData]
 [RestrictedAudit]
 internal sealed class Lead : IAuditable, IRowVersioned
 {
     public Guid Id { get; init; }
-    public required string Name { get; set; }
+    public string? Name { get; set; }
     public string? Phone { get; set; }
     public string? Source { get; set; }
     public string? InterestedService { get; set; }
@@ -23,9 +25,28 @@ internal sealed class Lead : IAuditable, IRowVersioned
     public Guid OriginalSalesEmployeeId { get; init; }
     public Guid? ResponsibleSalesEmployeeId { get; set; }
     public Guid? ConvertedPatientId { get; set; }
+    public string? LastContactOutcome { get; set; }
+    public DateTimeOffset? LastContactAt { get; set; }
     public DateTimeOffset CreatedAt { get; init; }
     public Guid? CreatedByUserId { get; init; }
     public uint RowVersion { get; private set; }
+}
+
+/// <summary>
+/// crm.lead_contact_attempts (H, insert-only; never overwritten): one row per contact with a Lead — who, when, the outcome, an
+/// optional short note, the follow-up date chosen then («هكلمه تاني يوم») and, for «مهتم وحجز», the appointment that proves it.
+/// </summary>
+[ContactData]
+internal sealed class LeadContactAttempt
+{
+    public Guid Id { get; init; }
+    public Guid LeadId { get; init; }
+    public DateTimeOffset AttemptedAt { get; init; }
+    public Guid AttemptedByUserId { get; init; }
+    public required string Outcome { get; init; }
+    public string? Notes { get; init; }
+    public DateOnly? NextFollowUpDate { get; init; }
+    public Guid? AppointmentId { get; init; }
 }
 
 /// <summary>crm.lead_statuses: the 8-value catalogue with its open / closed classification (seed data).</summary>

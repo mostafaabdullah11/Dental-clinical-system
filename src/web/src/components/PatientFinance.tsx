@@ -7,7 +7,9 @@ import {
   isPositive,
   paymentKindLabels,
   paymentMethodLabels,
+  installmentStatusLabels,
   type CorrectionResult,
+  type InstallmentPlan,
   type OrthoCaseView,
   type PatientBalance,
   type PaymentConfirmation,
@@ -15,13 +17,69 @@ import {
   type SalesCharge,
 } from '../api/task4';
 import { useAuth } from '../auth/AuthContext';
-import { isDecimalText, toTwoDecimals } from '../lib/decimal';
-import { clinicToday, formatClinicDateTime } from '../lib/time';
+import { formatMoney, isDecimalText, toTwoDecimals } from '../lib/decimal';
+import { formatClinicDateTime, formatFullDate } from '../lib/time';
 import { useLoad } from '../lib/useLoad';
 import { ErrorBanner, Field } from './Form';
-import { SalesEmployeePicker } from './SalesEmployeePicker';
 
 const money = (value: string) => (isDecimalText(value) ? toTwoDecimals(value) : value);
+
+const statusTone: Record<string, string> = { Paid: 'success', Overdue: 'danger', Due: 'warning', PartiallyPaid: 'info', Upcoming: 'neutral' };
+
+/**
+ * Prosthetic installment plans (Owner decision 2026-10-31): the Doctor's months over the case's patient total; each month's paid /
+ * remaining follows the money collected on the case. Payments are recorded as usual on the charge above. No lab value exists here.
+ */
+function InstallmentPlans({ plans }: { plans: InstallmentPlan[] }) {
+  return (
+    <div className="subsection">
+      <h3>خطط تقسيط التركيبات</h3>
+      {plans.map((plan) => {
+        const next = plan.installments.find((i) => i.remaining !== '0.00');
+        return (
+          <details key={plan.treatmentCaseId} className="plan" open>
+            <summary>
+              <strong>{plan.procedureName}</strong> — {plan.months} شهر — القسط الشهري <strong>{plan.monthlyAmount}</strong> ج.م — الإجمالي {plan.total} — المحصل{' '}
+              {plan.collected} — المتبقي <strong>{plan.outstanding}</strong>
+              {next && (
+                <span className={`badge tone-${statusTone[next.status] ?? 'neutral'}`}>
+                  القسط القادم {formatFullDate(next.dueDate)}: {next.remaining} ج.م
+                </span>
+              )}
+            </summary>
+            <table className="compact">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>تاريخ الاستحقاق</th>
+                  <th className="num">القسط</th>
+                  <th className="num">المسدد</th>
+                  <th className="num">المتبقي</th>
+                  <th>الحالة</th>
+                </tr>
+              </thead>
+              <tbody>
+                {plan.installments.map((i) => (
+                  <tr key={i.number}>
+                    <td>{i.number}</td>
+                    <td>{formatFullDate(i.dueDate)}</td>
+                    <td className="num">{i.amount}</td>
+                    <td className="num">{i.paid}</td>
+                    <td className="num">{i.remaining}</td>
+                    <td>
+                      <span className={`badge tone-${statusTone[i.status] ?? 'neutral'}`}>{installmentStatusLabels[i.status]}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="hint">سجّل الدفعة كالمعتاد على بند «{plan.procedureName}» في الجدول أعلاه؛ تتوزع على الأقساط حسب تواريخ استحقاقها.</p>
+          </details>
+        );
+      })}
+    </div>
+  );
+}
 
 /**
  * Sales / Manager patient finance (FR-FIN-002..009): Billed / Collected / Outstanding / Patient Credit, recording a payment
@@ -51,10 +109,32 @@ export function PatientFinance({ patientId }: { patientId: string }) {
       <ErrorBanner error={balance.error ?? history.error} />
       {b && (
         <>
-          <p>
-            إجمالي المستحق: <strong>{b.billed}</strong> — المحصل: <strong>{b.collected}</strong> — المتبقي: <strong>{b.outstanding}</strong> — الرصيد الدائن:{' '}
-            <strong>{b.creditBalance}</strong> ج.م
-          </p>
+          <dl className="money-summary">
+            <div>
+              <dt>إجمالي المستحق</dt>
+              <dd>
+                {formatMoney(b.billed)} <small>ج.م</small>
+              </dd>
+            </div>
+            <div>
+              <dt>المحصل</dt>
+              <dd>
+                {formatMoney(b.collected)} <small>ج.م</small>
+              </dd>
+            </div>
+            <div className={isPositive(b.outstanding) ? 'is-due' : undefined}>
+              <dt>المتبقي</dt>
+              <dd>
+                {formatMoney(b.outstanding)} <small>ج.م</small>
+              </dd>
+            </div>
+            <div>
+              <dt>الرصيد الدائن</dt>
+              <dd>
+                {formatMoney(b.creditBalance)} <small>ج.م</small>
+              </dd>
+            </div>
+          </dl>
           <table>
             <thead>
               <tr>
@@ -72,7 +152,7 @@ export function PatientFinance({ patientId }: { patientId: string }) {
             </thead>
             <tbody>
               {b.charges.map((c) => (
-                <ChargeRow key={c.id} charge={c} patientId={patientId} isManager={isManager} onChanged={reload} />
+                <ChargeRow key={c.id} charge={c} isManager={isManager} onChanged={reload} />
               ))}
             </tbody>
           </table>
@@ -88,9 +168,9 @@ export function PatientFinance({ patientId }: { patientId: string }) {
                 <tbody>
                   {b.creditEntries.map((e) => (
                     <tr key={e.id}>
-                      <td>{formatClinicDateTime(e.createdAt, me?.clinicTimezone)}</td>
+                      <td className="nowrap">{formatClinicDateTime(e.createdAt, me?.clinicTimezone)}</td>
                       <td>{creditKindLabels[e.kind] ?? e.kind}</td>
-                      <td>{e.amount}</td>
+                      <td className="num">{formatMoney(e.amount)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -99,6 +179,7 @@ export function PatientFinance({ patientId }: { patientId: string }) {
           )}
         </>
       )}
+      {b && b.installmentPlans.length > 0 && <InstallmentPlans plans={b.installmentPlans} />}
       {ortho.data && ortho.data.length > 0 && (
         <div className="subsection">
           <h3>حالات التقويم</h3>
@@ -125,19 +206,19 @@ export function PatientFinance({ patientId }: { patientId: string }) {
         <tbody>
           {history.data?.map((p) => (
             <tr key={p.id}>
-              <td>{formatClinicDateTime(p.paidAt, me?.clinicTimezone)}</td>
+              <td className="nowrap">{formatClinicDateTime(p.paidAt, me?.clinicTimezone)}</td>
               <td>{paymentKindLabels[p.kind] ?? p.kind}</td>
               <td>{paymentMethodLabels[p.method] ?? p.method}</td>
-              <td>{p.amount}</td>
+              <td className="num">{formatMoney(p.amount)}</td>
               <td>
                 {p.allocations.map((a) => (
                   <div key={a.allocationId}>
-                    {a.procedureName}: {a.amount}
+                    {a.procedureName}: {formatMoney(a.amount)}
                     {a.source === 'Credit' ? ' (من الرصيد)' : ''}
                   </div>
                 ))}
               </td>
-              <td>{p.creditAmount}</td>
+              <td className="num">{formatMoney(p.creditAmount)}</td>
               {isManager && can('Finance.Payments.Correct') && (
                 <td>{p.kind === 'Receipt' && <CorrectionPanel payment={p} charges={b?.charges ?? []} onDone={reload} />}</td>
               )}
@@ -149,7 +230,7 @@ export function PatientFinance({ patientId }: { patientId: string }) {
   );
 }
 
-function ChargeRow({ charge: c, patientId, isManager, onChanged }: { charge: SalesCharge; patientId: string; isManager: boolean; onChanged: () => Promise<void> }) {
+function ChargeRow({ charge: c, isManager, onChanged }: { charge: SalesCharge; isManager: boolean; onChanged: () => Promise<void> }) {
   const { can, me } = useAuth();
   return (
     <tr>
@@ -158,15 +239,14 @@ function ChargeRow({ charge: c, patientId, isManager, onChanged }: { charge: Sal
         {c.isOrtho && ' (تقويم)'}
       </td>
       <td>{c.treatingDoctor?.name ?? '—'}</td>
-      <td>{formatClinicDateTime(c.chargedAt, me?.clinicTimezone)}</td>
-      <td>{c.originalPrice}</td>
-      <td>{c.discount}</td>
-      <td>{c.adjustments}</td>
-      <td>{c.billed}</td>
-      <td>{c.collected}</td>
-      <td>{c.outstanding}</td>
+      <td className="nowrap">{formatClinicDateTime(c.chargedAt, me?.clinicTimezone)}</td>
+      <td className="num">{formatMoney(c.originalPrice)}</td>
+      <td className="num">{formatMoney(c.discount)}</td>
+      <td className="num">{formatMoney(c.adjustments)}</td>
+      <td className="num">{formatMoney(c.billed)}</td>
+      <td className="num">{formatMoney(c.collected)}</td>
+      <td className="num">{formatMoney(c.outstanding)}</td>
       <td className="actions">
-        {isPositive(c.outstanding) && can('Crm.FollowUps.Manage') && <OutstandingFollowUp patientId={patientId} chargeId={c.id} isManager={isManager} />}
         {isManager && can('Finance.Charges.Adjust') && !c.isOrtho && <AdjustCharge chargeId={c.id} onDone={onChanged} />}
       </td>
     </tr>
@@ -281,54 +361,6 @@ function ApplyCreditForm({ patientId, charges, onDone }: { patientId: string; ch
       </Field>
       <button type="submit">تطبيق</button>
     </form>
-  );
-}
-
-/** FR-CRM-005: a Remaining Balance follow-up referencing this charge (never created automatically). */
-function OutstandingFollowUp({ patientId, chargeId, isManager }: { patientId: string; chargeId: string; isManager: boolean }) {
-  const { me } = useAuth();
-  const [open, setOpen] = useState(false);
-  const [dueDate, setDueDate] = useState(clinicToday(me?.clinicTimezone));
-  const [owner, setOwner] = useState('');
-  const [error, setError] = useState<unknown>(null);
-  const [done, setDone] = useState(false);
-
-  async function submit() {
-    setError(null);
-    try {
-      await api.post('/api/sales/follow-ups', {
-        followUpType: 'RemainingBalance',
-        patientId,
-        chargeId,
-        dueDate,
-        salesEmployeeId: isManager ? owner || null : null,
-      });
-      setDone(true);
-      setOpen(false);
-    } catch (e) {
-      setError(e);
-    }
-  }
-
-  if (done) {
-    return <span className="ok">أُنشئت متابعة</span>;
-  }
-  if (!open) {
-    return (
-      <button type="button" onClick={() => setOpen(true)}>
-        متابعة المتبقي
-      </button>
-    );
-  }
-  return (
-    <span>
-      <ErrorBanner error={error} />
-      <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-      {isManager && <SalesEmployeePicker value={owner} onChange={setOwner} />}
-      <button type="button" onClick={() => void submit()}>
-        إنشاء
-      </button>
-    </span>
   );
 }
 

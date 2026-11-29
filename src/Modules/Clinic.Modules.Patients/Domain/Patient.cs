@@ -25,6 +25,13 @@ internal sealed class Patient : IAuditable, IRowVersioned
     public bool IsActive { get; init; } = true;
     public DateTimeOffset CreatedAt { get; init; }
     public Guid? CreatedByUserId { get; init; }
+
+    /// <summary>
+    /// The optional <c>Idempotency-Key</c> of the registration request (Owner decision 2026-11-21): one key per registration form, so a
+    /// double click or a retry after a lost response returns the patient already registered instead of creating a second one.
+    /// </summary>
+    public Guid? RegistrationKey { get; init; }
+
     public uint RowVersion { get; private set; }
 }
 

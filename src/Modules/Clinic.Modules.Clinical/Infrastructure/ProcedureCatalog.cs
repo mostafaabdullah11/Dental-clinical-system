@@ -30,13 +30,32 @@ internal static class ClinicalErrors
 /// <summary>
 /// FR-CLN-003: validates a case's teeth and details against the procedure type's <c>option_definition</c>. The
 /// definition is data (seeded), so the catalog can evolve without code changes:
-/// <c>{ "teeth": "none|optional|single|required", "fields": [ { "name", "kind": "enum|text", "values": [..],
-/// "required": bool, "requiredWhen": { "field", "equals" }, "allowedWhen": { "field", "equals" } } ] }</c>.
-/// Any member not declared (for example sutures or bone removal on an extraction) is refused.
+/// <c>{ "teeth": "none|optional|single|required", "area": "none|fullMouth", "fields": [ { "name", "kind": "enum|multi|text",
+/// "values": [..], "required": bool, "requiredWhen": { "field", "equals" | "contains" }, "allowedWhen": { .. } } ] }</c>.
+/// Any member not declared (for example sutures or bone removal on an extraction) is refused. Owner decisions 2026-11-13:
+/// <c>area</c> <c>none</c> = the procedure is recorded on teeth only (Fixed / Removable Prosthetics), <c>fullMouth</c> = it always
+/// covers the whole mouth and no tooth or area is chosen (cleaning and cosmetic); a <c>multi</c> field holds one or more of its
+/// values, stored comma-separated in the catalog's order (Orthodontics: upper arch, lower arch, appliance).
 /// </summary>
 internal static class ProcedureCatalog
 {
+    /// <summary>The stored area of a full-mouth procedure (the existing «الفم كامل» representation).</summary>
+    public const string FullMouthArea = "الفم كامل";
+
     private static readonly HashSet<string> ValidTeeth = BuildTeeth();
+
+    /// <summary>The case area the procedure's rule allows: none, always the whole mouth, or the entered free text.</summary>
+    public static string? NormalizeArea(ProcedureType type, string? area)
+    {
+        var entered = string.IsNullOrWhiteSpace(area) ? null : area.Trim();
+        var rule = JsonNode.Parse(type.OptionDefinition)!["area"]?.GetValue<string>();
+        return rule switch
+        {
+            "none" => entered is null ? null : throw Invalid(),
+            "fullMouth" => entered is null or FullMouthArea ? FullMouthArea : throw Invalid(),
+            _ => entered,
+        };
+    }
 
     public static string NormalizeDetails(ProcedureType type, IReadOnlyList<string>? teeth, JsonObject? details)
     {
@@ -90,10 +109,22 @@ internal static class ProcedureCatalog
                 continue;
             }
 
-            if (field["kind"]?.GetValue<string>() == "enum"
-                && !(field["values"]?.AsArray().Select(x => x!.GetValue<string>()).Contains(value) ?? false))
+            var kind = field["kind"]?.GetValue<string>();
+            var values = field["values"]?.AsArray().Select(x => x!.GetValue<string>()).ToList() ?? [];
+            if (kind == "enum" && !values.Contains(value))
             {
                 throw Invalid();
+            }
+
+            if (kind == "multi")
+            {
+                var chosen = Parts(value);
+                if (chosen.Count == 0 || chosen.Distinct().Count() != chosen.Count || chosen.Any(c => !values.Contains(c)))
+                {
+                    throw Invalid();
+                }
+
+                value = string.Join(',', values.Where(chosen.Contains));
             }
 
             if (value.Length > 2000)
@@ -118,9 +149,18 @@ internal static class ProcedureCatalog
         }
 
         var field = condition["field"]!.GetValue<string>();
-        var equals = condition["equals"]!.GetValue<string>();
-        return input[field] is JsonValue v && v.TryGetValue<string>(out var s) && s == equals;
+        var entered = input[field] is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
+        if (condition["contains"]?.GetValue<string>() is { } member)
+        {
+            return entered is not null && Parts(entered).Contains(member);
+        }
+
+        return entered == condition["equals"]!.GetValue<string>();
     }
+
+    /// <summary>The values of a <c>multi</c> field as stored (comma-separated).</summary>
+    public static IReadOnlyList<string> Parts(string value) =>
+        value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     private static AppException Invalid() => AppException.Coded(422, ClinicalErrors.OptionInvalid);
 

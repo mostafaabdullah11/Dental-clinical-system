@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, clearCsrf, refreshCsrf, setUnauthenticatedHandler } from '../api/client';
 import type { Me } from '../api/types';
+import { closeAllOpen } from '../live/openWorkspaces';
 
 interface AuthState {
   me: Me | null;
@@ -44,6 +45,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
+      // A Doctor's open patient files stop showing as «الملف مفتوح عند الطبيب» before the session ends.
+      await closeAllOpen();
       await api.post('/api/auth/logout');
     } finally {
       clearCsrf();

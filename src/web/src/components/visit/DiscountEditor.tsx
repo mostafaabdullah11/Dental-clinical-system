@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ApiError, api } from '../../api/client';
 import { isDecimalText, toTwoDecimals } from '../../lib/decimal';
 import { ErrorBanner } from '../Form';
@@ -10,6 +10,9 @@ import { ErrorBanner } from '../Form';
 export function DiscountEditor({ url, current, entrySeq, onSaved }: { url: string; current: string; entrySeq: number; onSaved: () => void }) {
   const [value, setValue] = useState(current);
   const [error, setError] = useState<unknown>(null);
+
+  // The line may change elsewhere (another user, or the discount entered when the work item was added): show the current value.
+  useEffect(() => setValue(current), [current]);
 
   async function save() {
     setError(null);

@@ -26,10 +26,19 @@ public static class PermissionKeys
     public const string PatientsMedicalHistoryRead = "Patients.MedicalHistory.Read";
     public const string PatientsMedicalHistoryEditIntake = "Patients.MedicalHistory.EditIntake";
     public const string PatientsReassign = "Patients.Reassign";
+
+    /// <summary>
+    /// Registering a brand-new patient: the Manager and Sales / Reception (Owner correction 2026-11-05); the Moderator registers through
+    /// its own intake key.
+    /// </summary>
+    public const string PatientsRegister = "Patients.Register";
     public const string PatientsTimelineClinical = "Patients.Timeline.Clinical";
     public const string PatientsTimelineOperational = "Patients.Timeline.Operational";
 
     public const string CrmLeadsManage = "Crm.Leads.Manage";
+
+    /// <summary>Owner decision 2026-11-03: creating a brand-new Lead is the Manager's (and, through intake, the Moderator's) only.</summary>
+    public const string CrmLeadsCreate = "Crm.Leads.Create";
     public const string CrmLeadsViewAll = "Crm.Leads.ViewAll";
     public const string CrmLeadsViewOwn = "Crm.Leads.ViewOwn";
     public const string CrmFollowUpsManage = "Crm.FollowUps.Manage";
@@ -61,6 +70,9 @@ public static class PermissionKeys
     public const string FinanceDiscountSet = "Finance.Discount.Set";
     public const string FinancePricingLinesRead = "Finance.PricingLines.Read";
     public const string FinanceFixedLabSetInitial = "Finance.FixedLab.SetInitial";
+
+    /// <summary>Owner decision 2026-10-31: the Doctor enters a prosthetic case's installment months before its first charge.</summary>
+    public const string FinanceInstallmentPlanSet = "Finance.InstallmentPlan.Set";
 
     public const string OrthodonticsCasesRead = "Orthodontics.Cases.Read";
     public const string OrthodonticsCasesCreate = "Orthodontics.Cases.Create";
@@ -115,6 +127,26 @@ public static class PermissionKeys
     public const string ReportsDashboardManager = "Reports.Dashboard.Manager";
 
     /// <summary>
+    /// Owner decision 2026-11-13: the Daily Sheet — the day's confirmed appointments, treatments, collections by method and totals —
+    /// for Sales / Reception and the Manager. It shows the patient price, never an internal Lab / Material cost or a Doctor share.
+    /// </summary>
+    public const string ReportsDailySheetRead = "Reports.DailySheet.Read";
+
+    /// <summary>
+    /// Owner decision 2026-11-21 — a narrow, Owner-approved exception to the Lab-information boundary: the read-only «مصاريف المعمل»
+    /// (Fixed / Removable Prosthetics) and «مصاريف الزراعة» (Implant parts) sheets — date, patient, Doctor, prosthesis type and the internal
+    /// cost — for Sales / Reception and the Manager. It never carries a Doctor percentage or share, an entitlement, the lab amount covered
+    /// so far, a price, a payment or a clinical note, and it grants no write: revisions stay Manager-only (Finance.FixedLab.Revise).
+    /// </summary>
+    public const string ReportsLabExpensesRead = "Reports.LabExpenses.Read";
+
+    // Owner decision 2026-11-03 — MODERATOR intake: register new Leads / direct Patients and assign each to an active Sales employee.
+    public const string IntakeSalesEmployeesRead = "Intake.SalesEmployees.Read";
+    public const string IntakeLeadsCreate = "Intake.Leads.Create";
+    public const string IntakePatientsCreate = "Intake.Patients.Create";
+    public const string IntakeDuplicateCheck = "Intake.DuplicateCheck";
+
+    /// <summary>
     /// Keys that return or write C-Contact data. None of them may ever be mapped to DOCTOR
     /// (SECURITY_DESIGN.md §4 hard guard; checked by a migration test and a startup check).
     /// </summary>
@@ -124,7 +156,9 @@ public static class PermissionKeys
         "Patients.Contact.Write",
         "Patients.Search.Contact",
         "Patients.Timeline.Operational",
+        "Patients.Register",
         "Crm.Leads.Manage",
+        "Crm.Leads.Create",
         "Crm.Leads.ViewAll",
         "Crm.Leads.ViewOwn",
         "Crm.FollowUps.Manage",
@@ -141,5 +175,9 @@ public static class PermissionKeys
         "Finance.PatientBalance.Read",
         "Finance.Payments.Record",
         "Reports.Dashboard.Sales",
+        "Reports.DailySheet.Read",
+        "Intake.Leads.Create",
+        "Intake.Patients.Create",
+        "Intake.DuplicateCheck",
     };
 }

@@ -7,7 +7,12 @@ namespace Clinic.DemoSeed;
 /// Development / demo data tool.
 ///   seed   (default)  plays the demo clinic history into the database named by ConnectionStrings__Clinic (or --connection).
 ///   reset             drops and recreates ONE throwaway database (clinic_demo by default) with the migrations, then seeds it.
+///   days              adds the fixed clinic days 12–15 November 2026 to a finished demo (idempotent; see DayStories).
+///   today             adds a pack for the run date (previous / today / next working day) and the manager.demo account;
+///                     --date yyyy-MM-dd completes the pack of an EARLIER date (e.g. its later phases), anchored at 18:00 Cairo that day.
 ///                     Needs CLINIC_DEMO_PG_ADMIN (an administrative connection to a LOCAL server).
+///   sheets-leads      adds the 2026-11-27 pack to a finished demo (idempotent): Leads over two months (Moderator and Sales-created,
+///                     phone-only and named), Fixed / Removable Prosthetics and Crown / Abutment / Screw implants of several Doctors.
 /// Flags: --connection &lt;string&gt;, --database &lt;name&gt;, --reset-manager-password, --allow-existing-data.
 /// The password for every demo account is CLINIC_DEMO_PASSWORD (default DemoClinic@2026). Development only; see docs/DEVELOPMENT_DEMO.md.
 /// </summary>
@@ -38,13 +43,13 @@ internal static class SeedEntry
 
                 connection = await DatabaseTool.ResetAsync(admin, Option("--database") ?? "clinic_demo", Console.WriteLine);
             }
-            else if (command == "seed")
+            else if (command is "seed" or "days" or "today" or "sheets-leads")
             {
                 connection = Option("--connection") ?? Environment.GetEnvironmentVariable("ConnectionStrings__Clinic") ?? string.Empty;
             }
             else
             {
-                return Fail($"Unknown command '{command}'. Use 'seed' or 'reset'.");
+                return Fail($"Unknown command '{command}'. Use 'seed', 'days', 'today', 'sheets-leads' or 'reset'.");
             }
 
             var refusal = DemoGuard.CheckCurrent(connection, requireThrowawayName: false);
@@ -53,7 +58,15 @@ internal static class SeedEntry
                 return Fail(refusal);
             }
 
-            return await SeedAsync(connection, password, allowExisting, resetManager);
+            // days: the fixed clinic days of 12–15 November 2026 on top of a finished demo (idempotent, see DayStories).
+            // today (Owner decision 2026-11-21): a connected pack anchored to the clinic's own today, plus the manager.demo account.
+            return command switch
+            {
+                "days" => await DayStories.RunAsync(connection, password),
+                "today" => await DayStories.RunTodayAsync(connection, password, PastAnchor(Option("--date"))),
+                "sheets-leads" => await DayStories.RunSheetsAndLeadsAsync(connection, password),
+                _ => await SeedAsync(connection, password, allowExisting, resetManager),
+            };
         }
         catch (SeedException e)
         {
@@ -63,6 +76,33 @@ internal static class SeedEntry
         {
             return Fail(e.Message);
         }
+    }
+
+    /// <summary>
+    /// <c>today --date</c>: 18:00 Cairo on an earlier clinic date (after the pack's scripted day), never today or a future date — nothing
+    /// may be dated after the real now. Null when the option is absent (the pack of the run date).
+    /// </summary>
+    private static DateTimeOffset? PastAnchor(string? date)
+    {
+        if (date is null)
+        {
+            return null;
+        }
+
+        if (!DateOnly.TryParseExact(date, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var day))
+        {
+            throw new SeedException($"--date must be yyyy-MM-dd (got «{date}»).");
+        }
+
+        var cairo = TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo");
+        var evening = new DateTime(day.Year, day.Month, day.Day, 18, 0, 0, DateTimeKind.Unspecified);
+        var anchor = new DateTimeOffset(evening, cairo.GetUtcOffset(evening));
+        if (day >= DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, cairo).DateTime))
+        {
+            throw new SeedException("--date must be an earlier date; the pack of today is 'today' without --date (after 13:45 Cairo).");
+        }
+
+        return anchor;
     }
 
     internal static async Task<int> SeedAsync(string connection, string password, bool allowExisting, bool resetManager)
@@ -96,8 +136,7 @@ internal static class SeedEntry
         }
 
         var plan = new Plan(clock);
-        Foundation.Register(plan, world);
-        Stories.Register(plan, world);
+        DemoScript.Register(plan, world);
         Console.WriteLine($"Playing {plan.Count} scripted steps through the real API …");
         await plan.RunAsync(Console.WriteLine);
 
@@ -122,7 +161,7 @@ internal static class SeedEntry
         }
 
         Console.WriteLine();
-        Console.WriteLine("Sign in with the accounts documented in docs/DEVELOPMENT_DEMO.md (manager, doctor.demo, sales.demo).");
+        Console.WriteLine("Sign in with the accounts documented in docs/DEVELOPMENT_DEMO.md (manager, doctor.demo, sales.demo, moderator.demo).");
         return 0;
     }
 

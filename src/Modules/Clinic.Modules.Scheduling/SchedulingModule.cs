@@ -19,9 +19,14 @@ public static class SchedulingModule
     {
         services.AddSchedulingJobs();
         services.AddScoped<AppointmentCommands>();
+        services.AddScoped<AppointmentNotices>();
+        services.AddScoped<IPatientBookingReader, PatientBookingReader>();
+        services.AddScoped<IArrivalReader, ArrivalReader>();
         services.AddScoped<AvailabilityService>();
         services.AddScoped<SalesAppointmentViews>();
         services.AddScoped<DoctorAppointmentViews>();
+        services.AddScoped<DoctorDayViews>();
+        services.AddSingleton<DoctorDaySignals>();
         services.AddScoped<IAppointmentLifecycle, AppointmentLifecycle>();
         services.AddScoped<IAppointmentBooking, AppointmentBooking>();
         services.AddScoped<IPatientTimelineSource, AppointmentTimelineSource>();
@@ -38,7 +43,7 @@ public static class SchedulingModule
         return services;
     }
 
-    public static void ConfigureModel(ModelBuilder model) => SchedulingModel.Configure(model);
+    public static void ConfigureModel(ModelBuilder model, bool workingHours = true) => SchedulingModel.Configure(model, workingHours);
 
     public static void MapDoctorEndpoints(RouteGroupBuilder doctor) => DoctorScheduleEndpoints.Map(doctor);
 

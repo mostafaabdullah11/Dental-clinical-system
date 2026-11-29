@@ -85,7 +85,7 @@ internal static class SalesClinicalEndpoints
                            join t in db.Set<ProcedureType>().AsNoTracking() on c.ProcedureTypeId equals t.Id
                            where c.PatientId == id
                            orderby c.StartedAt descending
-                           select new { c.Id, t.Name, c.StartedByDoctorId, c.Status }).ToListAsync(ct);
+                           select new { c.Id, t.Code, t.Name, c.StartedByDoctorId, c.Status }).ToListAsync(ct);
         var caseIds = cases.Select(c => c.Id).ToList();
         var items = await db.Set<CaseWorkItem>().AsNoTracking().Where(w => caseIds.Contains(w.TreatmentCaseId))
             .Select(w => new { w.Id, w.TreatmentCaseId, w.EnteredPrice }).ToListAsync(ct);
@@ -105,7 +105,7 @@ internal static class SalesClinicalEndpoints
                 }
             }
 
-            result.Add(new SalesSummaryCaseDto(c.Id, c.Name, new SalesDoctorRefDto(c.StartedByDoctorId, names.GetValueOrDefault(c.StartedByDoctorId) ?? string.Empty),
+            result.Add(new SalesSummaryCaseDto(c.Id, ProcedureDisplayNames.For(c.Code, c.Name), new SalesDoctorRefDto(c.StartedByDoctorId, names.GetValueOrDefault(c.StartedByDoctorId) ?? string.Empty),
                 c.Status, price, discount, price - discount, null, null, null));
         }
 

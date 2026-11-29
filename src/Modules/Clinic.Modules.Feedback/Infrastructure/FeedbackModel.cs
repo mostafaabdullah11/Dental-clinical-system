@@ -35,6 +35,8 @@ internal static class FeedbackModel
             {
                 t.HasCheckConstraint("ck_feedback_entries_source", $"source IN ('{FeedbackSources.PatientWeb}', '{FeedbackSources.SalesEntered}')");
                 t.HasCheckConstraint("ck_feedback_entries_rating", "rating BETWEEN 1 AND 5");
+                t.HasCheckConstraint("ck_feedback_entries_content",
+                    $"(rating IS NOT NULL OR comment IS NOT NULL) AND (source <> '{FeedbackSources.PatientWeb}' OR rating IS NOT NULL)");
                 t.HasCheckConstraint("ck_feedback_entries_visit_request", "(visit_id IS NULL) = (feedback_request_id IS NULL)");
                 t.HasCheckConstraint("ck_feedback_entries_source_shape",
                     $"(source = '{FeedbackSources.PatientWeb}' AND feedback_request_id IS NOT NULL AND recorded_by_user_id IS NULL) " +

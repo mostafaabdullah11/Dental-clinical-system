@@ -41,9 +41,19 @@ export interface SalesEmployeeRef {
   name: string;
 }
 
+/** The Lead's live booking state: its patient's next active appointment (never typed by hand). */
+export interface LeadBooking {
+  appointmentId: string;
+  startAt: string;
+  durationMinutes: number;
+  status: string;
+  doctorName: string;
+}
+
 export interface Lead {
   id: string;
-  name: string;
+  /** Null while the Lead is known by its phone only (Owner decision 2026-11-13). */
+  name: string | null;
   phone: string | null;
   source: string | null;
   interestedService: string | null;
@@ -56,6 +66,29 @@ export interface Lead {
   responsibleSalesEmployee: SalesEmployeeRef | null;
   createdAt: string;
   version: string;
+  /** The newest contact outcome (one of the five) and when it was recorded. */
+  lastContactOutcome: string | null;
+  lastContactAt: string | null;
+  booking: LeadBooking | null;
+}
+
+/** One recorded contact with a Lead (append-only history). */
+export interface LeadContact {
+  id: string;
+  attemptedAt: string;
+  attemptedByUserId: string;
+  outcome: string;
+  notes: string | null;
+  nextFollowUpDate: string | null;
+  appointmentId: string | null;
+}
+
+export interface LeadsSummary {
+  total: number;
+  open: number;
+  dueToday: number;
+  overdue: number;
+  notContacted: number;
 }
 
 export interface ContactAttempt {

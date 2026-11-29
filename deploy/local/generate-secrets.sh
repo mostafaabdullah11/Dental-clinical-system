@@ -43,4 +43,6 @@ CLINIC_APP_PASSWORD=${APP}
 CLINIC_WORKER_PASSWORD=${WRK}
 CLINIC_BACKUP_PASSWORD=${BKP}
 EOF
+# Compose bind-mounts these 0600 files as they are: give each container's non-root UID read access to its own files only.
+bash "${HERE}/grant-secret-access.sh" "$S"
 echo "Local throwaway secrets written to ${S} (gitignored)."

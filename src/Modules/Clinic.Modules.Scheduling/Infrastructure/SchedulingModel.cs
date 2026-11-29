@@ -10,8 +10,31 @@ internal static class SchedulingModel
 
     private static string In(IEnumerable<string> values) => string.Join(", ", values.Select(v => $"'{v}'"));
 
-    public static void Configure(ModelBuilder model)
+    public static void Configure(ModelBuilder model, bool workingHours)
     {
+        if (workingHours)
+        {
+            model.Entity<DoctorWorkingSchedule>(e =>
+            {
+                e.ToTable("doctor_working_schedules", Schema);
+                e.HasKey(x => x.DoctorId);
+                e.Property(x => x.DoctorId).ValueGeneratedNever();
+                e.Property(x => x.RowVersion).IsRowVersion().HasColumnName("xmin").HasColumnType("xid");
+            });
+
+            model.Entity<DoctorWorkingHours>(e =>
+            {
+                e.ToTable("doctor_working_hours", Schema, t =>
+                {
+                    t.HasCheckConstraint("ck_doctor_working_hours_order", "end_time > start_time");
+                    t.HasCheckConstraint("ck_doctor_working_hours_weekday", "weekday BETWEEN 0 AND 6");
+                });
+                e.HasKey(x => x.Id);
+                e.HasOne<DoctorWorkingSchedule>().WithMany().HasForeignKey(x => x.DoctorId).OnDelete(DeleteBehavior.NoAction);
+                e.HasIndex(x => new { x.DoctorId, x.Weekday });
+            });
+        }
+
         model.Entity<AvailabilityWeek>(e =>
         {
             e.ToTable("availability_weeks", Schema, t =>

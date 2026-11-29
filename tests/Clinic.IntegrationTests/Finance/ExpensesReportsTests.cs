@@ -11,9 +11,19 @@ namespace Clinic.IntegrationTests.Finance;
 /// <summary>F4.17 Manager expenses, F4.18 Sales operational expenses, F4.19 dashboards, F4.20 reports and exports.</summary>
 public sealed class ExpensesReportsTests(ApiFixture fixture)
 {
-    private const string Materials = "0192f000-0000-7000-8000-000000000008";
-    private const string Petty = "0192f000-0000-7000-8000-00000000000b";
+    /// <summary>Retired by the Owner decision of 2026-11-01 (kept for history, no longer recordable).</summary>
+    private const string OldMaterials = "0192f000-0000-7000-8000-000000000008";
     private const string Rent = "0192f000-0000-7000-8000-000000000003";
+    private const string MedicalSupplies = "0192f000-0000-7000-8000-000000000101";
+    private const string Other = "0192f000-0000-7000-8000-000000000119";
+
+    /// <summary>Owner decision 2026-11-01: the clinic's operating-cost categories, in order.</summary>
+    internal static readonly string[] OperatingCategories =
+    [
+        "مستلزمات طبية", "أدوية", "مسكنات", "مواد حشو", "مواد تعقيم ومكافحة العدوى", "مستلزمات جراحية", "مستلزمات تركيبات وطبعات", "مستلزمات تقويم",
+        "مستلزمات أشعة", "غاز", "معدات وأجهزة", "صيانة وإصلاح", "قطع غيار", "نظافة", "أدوات مكتبية ومطبوعات", "كهرباء", "مياه", "إنترنت واتصالات", "إيجار",
+        "نقل وشحن", "تسويق وإعلانات", "ضيافة ومشروبات", "خدمات خارجية", "مصروفات إدارية", "أخرى",
+    ];
 
     private DateOnly ClinicToday() =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(fixture.Factory.Clock.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo")).DateTime);
@@ -25,33 +35,36 @@ public sealed class ExpensesReportsTests(ApiFixture fixture)
         var sales = await fixture.CreateSalesAsync(manager);
         using var salesClient = await fixture.LoginAsync(sales.UserName);
 
-        // Exactly 11 categories; Sales sees only the two Sales-recordable ones (id and name only).
+        // The 25 operating-cost categories are active and Sales-recordable (id and name only); the 7 retired ones stay for history.
         var categories = await Http.JsonAsync(await manager.GetAsync("/api/manager/expense-categories"));
-        Assert.Equal(11, categories.GetArrayLength());
+        Assert.Equal(32, categories.GetArrayLength());
+        Assert.Equal(OperatingCategories, categories.EnumerateArray().Where(c => c.GetProperty("isActive").GetBoolean()).Select(c => c.GetProperty("name").GetString()!));
         var allowed = await Http.JsonAsync(await salesClient.GetAsync("/api/sales/expenses/allowed-categories"));
-        Assert.Equal([Materials, Petty], allowed.EnumerateArray().Select(c => c.GetProperty("id").GetString()!).Order(StringComparer.Ordinal));
+        Assert.Equal(OperatingCategories, allowed.EnumerateArray().Select(c => c.GetProperty("name").GetString()!));
         Assert.All(allowed.EnumerateArray(), c => Assert.Equal(["id", "name"], c.EnumerateObject().Select(p => p.Name)));
 
-        // Sales: create only, in an allowed category; the response echoes only the record created.
+        // Sales: create only, in an active category; the response echoes only the record created. A retired category is refused.
         var created = await Http.JsonAsync(await salesClient.PostAsync("/api/sales/expenses",
-            new { categoryId = Materials, amount = "350.00", specification = "قفازات وكمامات" }), HttpStatusCode.Created);
+            new { categoryId = MedicalSupplies, amount = "350.00", specification = "جوانتيات لاتكس", notes = "علبتان" }), HttpStatusCode.Created);
         Assert.Equal(["amount", "category", "expenseDate", "id"], created.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
         Assert.Contains("not_allowed", (await Http.ProblemAsync(await salesClient.PostAsync("/api/sales/expenses",
-            new { categoryId = Rent, amount = "100.00", specification = "إيجار" }), HttpStatusCode.UnprocessableEntity)).FieldCodes("categoryId"));
+            new { categoryId = OldMaterials, amount = "100.00", specification = "قفازات" }), HttpStatusCode.UnprocessableEntity)).FieldCodes("categoryId"));
         await Http.ProblemAsync(await salesClient.GetAsync("/api/manager/expenses"), HttpStatusCode.Forbidden);
         await Http.ProblemAsync(await salesClient.PutAsync($"/api/manager/expenses/{created.Id()}", new { }, "\"1\""), HttpStatusCode.Forbidden);
         Assert.Equal("23514", await fixture.Database.TryExecuteAsync($"""
             INSERT INTO expenses.clinic_expenses (id, expense_date, category_id, description, amount, created_by_user_id, created_by_role, created_at)
-            VALUES (gen_random_uuid(), current_date, '{Rent}', 'x', 1, '{sales.UserId}', 'SALES_RECEPTION', now())
+            VALUES (gen_random_uuid(), current_date, '{OldMaterials}', 'x', 1, '{sales.UserId}', 'SALES_RECEPTION', now())
             """, "clinic_app"));
 
         // Manager: full management, direct audited edit; the creator fields are never overwritten; no delete.
         var list = await Http.JsonAsync(await manager.GetAsync($"/api/manager/expenses?from={ClinicToday():yyyy-MM-dd}&to={ClinicToday():yyyy-MM-dd}"));
         var row = list.EnumerateArray().Single(e => e.Id() == created.Id());
         Assert.Equal("SALES_RECEPTION", row.GetProperty("createdByRole").GetString());
+        Assert.Equal("مستلزمات طبية", row.GetProperty("category").GetString());
+        Assert.Equal("علبتان", row.GetProperty("notes").GetString());
         var edited = await Http.JsonAsync(await manager.PutAsync($"/api/manager/expenses/{created.Id()}", new
         {
-            expenseDate = ClinicToday().ToString("yyyy-MM-dd"), categoryId = Petty, description = "مستلزمات متنوعة", amount = "400.00",
+            expenseDate = ClinicToday().ToString("yyyy-MM-dd"), categoryId = Other, description = "مستلزمات متنوعة", amount = "400.00",
             paymentMethodCode = "Cash", paidToVendor = (string?)null, notes = (string?)null,
         }, row.Version()));
         Assert.Equal(400m, edited.Money("amount"));
@@ -82,7 +95,7 @@ public sealed class ExpensesReportsTests(ApiFixture fixture)
 
         var sales = await Http.JsonAsync(await w.SalesClient.GetAsync("/api/sales/dashboard"));
         Assert.Equal(
-            ["feedbackRequestsToSend", "newLeads", "newReferrals", "outstandingBalances", "pendingFollowUps", "today", "todaysAppointments",
+            ["newLeads", "newReferrals", "outstandingBalances", "patientsWithoutFeedback", "today", "todaysAppointments",
                 "tomorrowsAppointments", "tomorrowsOrthoInstallments"],
             sales.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
         var appointment = sales.GetProperty("todaysAppointments").EnumerateArray().First(a => a.GetProperty("patient").GetProperty("id").GetGuid() == w.Patient.Id);
@@ -108,7 +121,7 @@ public sealed class ExpensesReportsTests(ApiFixture fixture)
         await Task4.PayAsync(w.SalesClient, w.Patient.Id, "1000.00", (line.ChargeId, "1000.00"));
         await Http.JsonAsync(await w.Manager.PostAsync("/api/manager/expenses", new
         {
-            expenseDate = ClinicToday().ToString("yyyy-MM-dd"), categoryId = Materials, description = "=HYPERLINK(\"x\")", amount = "50.00",
+            expenseDate = ClinicToday().ToString("yyyy-MM-dd"), categoryId = MedicalSupplies, description = "=HYPERLINK(\"x\")", amount = "50.00",
             paymentMethodCode = "Cash", paidToVendor = (string?)null, notes = (string?)null,
         }), HttpStatusCode.Created);
 

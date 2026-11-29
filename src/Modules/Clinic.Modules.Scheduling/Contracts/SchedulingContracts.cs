@@ -58,6 +58,29 @@ public interface IAppointmentBooking
     Task<Guid> CreateFollowUpAsync(FollowUpAppointmentRequest request, CancellationToken cancellationToken);
 }
 
+/// <summary>A patient's active booking: an appointment that is Scheduled, Confirmed or In Treatment and not over yet.</summary>
+public sealed record PatientBooking(Guid AppointmentId, Guid PatientId, Guid DoctorId, DateTimeOffset StartAt, int DurationMinutes, string Status);
+
+/// <summary>
+/// Whether patients are genuinely booked (Owner decision 2026-11-13: a Lead reads «مهتم وحجز» only against a real appointment).
+/// Operational data only: ids, time and status.
+/// </summary>
+public interface IPatientBookingReader
+{
+    /// <summary>The next active booking of each patient that has one (patients without one are absent).</summary>
+    Task<IReadOnlyDictionary<Guid, PatientBooking>> NextActiveAsync(IEnumerable<Guid> patientIds, CancellationToken cancellationToken);
+}
+
+/// <summary>Recorded arrivals as times only (the arrival is an event, never a status); voided arrivals do not count.</summary>
+public interface IArrivalReader
+{
+    /// <summary>The earliest recorded arrival of each patient that has one.</summary>
+    Task<IReadOnlyDictionary<Guid, DateTimeOffset>> FirstArrivalsAsync(IEnumerable<Guid> patientIds, CancellationToken cancellationToken);
+
+    /// <summary>Patients with an arrival recorded in [from, to).</summary>
+    Task<IReadOnlyList<Guid>> PatientsArrivedBetweenAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken);
+}
+
 /// <summary>J1 (FR-NOTIF-003): tomorrow's appointments → Appointment Tomorrow / Implant Follow-Up Tomorrow.</summary>
 public interface IAppointmentReminderPlanner
 {

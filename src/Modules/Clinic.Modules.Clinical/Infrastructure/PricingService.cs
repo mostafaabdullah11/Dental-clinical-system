@@ -236,7 +236,7 @@ internal sealed class PricingService(DbContext db, IAuditWriter audit, ICurrentA
 
             var last = await LastEntryAsync(e => e.CaseWorkItemId == line.Id, ct);
             return new PricingLineState(line, row.Id, row.PatientId, row.DoctorId, row.Status, row.EnteredPrice, last?.Amount ?? 0m, last?.EntrySeq ?? 0,
-                last?.SetByRole, last?.SetAt, row.CaseId, row.Code, row.Name, row.LabModelSnapshot, last?.SetByUserId, row.PerformingDoctorId,
+                last?.SetByRole, last?.SetAt, row.CaseId, row.Code, ProcedureDisplayNames.For(row.Code, row.Name), row.LabModelSnapshot, last?.SetByUserId, row.PerformingDoctorId,
                 row.DoctorPercentageSnapshot);
         }
 

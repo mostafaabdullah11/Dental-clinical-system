@@ -46,7 +46,28 @@ public static class ProcedureCodes
     public const string Other = "Other";
 }
 
-/// <summary>Root canal steps (FR-CLN-004). Post &amp; Core exists only if the Doctor adds it.</summary>
+/// <summary>
+/// The procedure name every role reads (Owner decision 2026-11-01): the «أطفال» procedures are named in English, without «(أطفال)»; every
+/// other procedure keeps its catalog name. Display only — the stored codes and catalog rows are unchanged, so history is unaffected.
+/// One rule for the Doctor, Sales / Reception, Manager and Finance projections, so a treatment never has two names.
+/// </summary>
+public static class ProcedureDisplayNames
+{
+    private static readonly Dictionary<string, string> Pediatric = new(StringComparer.Ordinal)
+    {
+        ["PediatricPulpotomy"] = "Pulpotomy",
+        ["PediatricPulpectomy"] = "Pulpectomy",
+        ["PediatricSpaceMaintainer"] = "Space Maintainer",
+        ["PediatricStainlessSteelCrown"] = "Stainless Steel Crown",
+        ["PediatricExtraction"] = "Extraction",
+        ["PediatricZirconCrown"] = "Zircon Crown",
+        ["PediatricOther"] = "Other",
+    };
+
+    public static string For(string code, string catalogName) => Pediatric.GetValueOrDefault(code) ?? catalogName;
+}
+
+/// <summary>Root canal steps (FR-CLN-004). Post &amp; Core is no longer offered (Owner decision 2026-11-01); earlier rows stay readable.</summary>
 public static class StepCodes
 {
     public const string AccessCavity = "AccessCavity";
@@ -139,8 +160,8 @@ public interface IClinicalVisitAccess
         string? reason, CancellationToken cancellationToken);
 
     /// <summary>Creates the Orthodontics case, its treatment record in the Visit and its single work item (price = Gross).</summary>
-    Task<CreatedOrthoWork> CreateOrthoCaseAsync(Guid visitId, Guid doctorId, string area, string? applianceType, decimal grossTotalPrice,
-        CancellationToken cancellationToken);
+    Task<CreatedOrthoWork> CreateOrthoCaseAsync(Guid visitId, Guid doctorId, IReadOnlyList<string> areas, string? applianceType,
+        decimal grossTotalPrice, CancellationToken cancellationToken);
 
     Task<decimal> CurrentDiscountAsync(Guid workItemId, CancellationToken cancellationToken);
 

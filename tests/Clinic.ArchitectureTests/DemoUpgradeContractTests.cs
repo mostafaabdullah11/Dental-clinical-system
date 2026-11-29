@@ -43,14 +43,16 @@ public sealed partial class DemoUpgradeContractTests
         }
     }
 
-    [Fact] // Owner decision: a Doctor start page from existing own-data endpoints only; no Doctor dashboard permission, route or API
+    [Fact] // Owner decisions: a Doctor start page from the Doctor's own day (live) and own appointments only; no Doctor dashboard permission
     public void The_doctor_start_page_calls_only_existing_doctor_endpoints()
     {
         var text = File.ReadAllText(Web("src", "pages", "home", "DoctorHome.tsx"));
         var urls = ApiUrls(text);
         Assert.NotEmpty(urls);
         Assert.All(urls, u => Assert.StartsWith("/api/doctor/", u));
-        Assert.Equal(["/api/doctor/me/work-items", "/api/doctor/queue", "/api/doctor/schedule"], urls.Order());
+        Assert.Equal(["/api/doctor/appointments"], urls.Order());
+        Assert.Equal(["/api/doctor/today", "/api/doctor/today/stream", "/api/doctor/visits"],
+            ApiUrls(File.ReadAllText(Web("src", "live", "DoctorLive.tsx"))).Order()); // the live day the page reads
 
         // No contact / CRM / Original Sales field is read by the page.
         foreach (var forbidden in new[] { "phone", "whatsapp", "email", "address", "crmNotes", "originalSales", "salesEmployee" })
@@ -62,15 +64,24 @@ public sealed partial class DemoUpgradeContractTests
         Assert.DoesNotContain("Dashboard.Doctor", keys, StringComparison.Ordinal);
     }
 
-    [Fact] // FR-REPORT-009: exactly the eight Sales dashboard items, numbered 1..8, no extra KPI
-    public void The_sales_home_shows_exactly_the_eight_frozen_items()
+    [Fact] // FR-REPORT-009 as revised by the owner decisions of 2026-11-03 (no manual follow-ups; feedback = patients without one): seven items;
+           // owner decision 2026-11-14: plus «الديلي شيت» under them — the existing Daily Sheet component, reading only the existing sheet API
+    public void The_sales_home_shows_exactly_the_seven_items()
     {
         var text = File.ReadAllText(Web("src", "pages", "home", "SalesHome.tsx"));
         Assert.Equal(["/api/sales/dashboard"], ApiUrls(text));
+        Assert.Contains("<HomeDailySheet />", text, StringComparison.Ordinal);
+        var sheet = File.ReadAllText(Web("src", "components", "operations", "HomeDailySheet.tsx"));
+        // Owner decision 2026-11-14 (later): the per-Doctor tables under it, from the existing appointments list and Doctor lookup.
+        Assert.Equal(["/api/sales/appointments", "/api/sales/daily-sheet", "/api/sales/doctors"], ApiUrls(sheet).Order());
+        Assert.Contains("<DailySheetPanel", sheet, StringComparison.Ordinal);
+        Assert.Contains("<DoctorDayTables", sheet, StringComparison.Ordinal);
 
         var statCards = NumberedLabels().Matches(text).Select(m => m.Groups[1].Value).ToList();
-        Assert.Equal(["1", "2", "3", "4", "5", "6", "7", "8"], statCards.Order());
-        Assert.Equal(8, Regex.Matches(text, "<StatCard ").Count);
+        Assert.Equal(["1", "2", "3", "4", "5", "6", "7"], statCards.Order());
+        Assert.Equal(7, Regex.Matches(text, "<StatCard ").Count);
+        Assert.DoesNotContain("متابعات معلقة", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("بانتظار الإرسال", text, StringComparison.Ordinal);
 
         // Arrival appears only as arrivedAt inside Today's Appointments - never as a status or its own widget.
         Assert.Contains("arrivedAt", text, StringComparison.Ordinal);
@@ -86,13 +97,25 @@ public sealed partial class DemoUpgradeContractTests
         Assert.Equal(["/api/manager/dashboard", "/api/manager/reports/doctor-performance", "/api/manager/reports/sales-performance"], urls.Order());
     }
 
-    [Fact] // the login helper buttons exist only in development builds and carry no password
-    public void The_login_demo_helpers_are_development_only()
+    [Fact] // Owner decision 2026-11-03: the login page has no development helpers at all (no demo-account buttons, no docs hint)
+           // and no feature chips; the sign-in itself is unchanged and the page carries the clinic's name
+    public void The_login_page_has_no_demo_helpers_and_keeps_the_same_sign_in()
     {
         var text = File.ReadAllText(Web("src", "pages", "LoginPage.tsx"));
-        Assert.Contains("import.meta.env.DEV", text, StringComparison.Ordinal);
-        Assert.Matches(@"import\.meta\.env\.DEV\s*&&", text);
-        Assert.DoesNotContain("DemoClinic", text, StringComparison.Ordinal);
+        foreach (var gone in new[] { "import.meta.env.DEV", "VITE_DEMO_PASSWORD", "demoAccounts", "fillDemo", "بيئة التطوير", "حسابات تجريبية",
+                     "DEVELOPMENT_DEMO", "doctor.demo", "sales.demo", "DemoClinic", "login-features", "نظام إدارة العيادة" })
+        {
+            Assert.DoesNotContain(gone, text, StringComparison.Ordinal);
+        }
+
+        // The same two labelled fields, «دخول», AuthContext.login and the server's error message.
+        foreach (var kept in new[] { "label=\"اسم المستخدم\"", "label=\"كلمة المرور\"", "autoComplete=\"username\"", "autoComplete=\"current-password\"",
+                     "type=\"password\"", "await login(userName, password);", "<ErrorBanner error={error} />", "دخول", "<Logo ", "عيادة داوود للأسنان" })
+        {
+            Assert.Contains(kept, text, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("<title>عيادة داوود للأسنان</title>", File.ReadAllText(Web("index.html")), StringComparison.Ordinal);
 
         // The production bundle (when it has been built) contains neither the helper accounts nor the demo password.
         var dist = Web("dist", "assets");

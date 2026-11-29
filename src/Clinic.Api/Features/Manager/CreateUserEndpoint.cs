@@ -14,7 +14,8 @@ public sealed record SalesStaffLinkRequest(string FullName, decimal? BaseMonthly
 
 /// <summary>
 /// FR-AUTH-002: username, initial password, exactly one role and the staff link that matches the role.
-/// DOCTOR requires <see cref="Doctor"/>, SALES_RECEPTION requires <see cref="SalesEmployee"/>, MANAGER neither.
+/// DOCTOR requires <see cref="Doctor"/>, SALES_RECEPTION requires <see cref="SalesEmployee"/>, MANAGER and MODERATOR neither
+/// (a Moderator is an account only: no staff record, salary or commission — Owner decision 2026-11-03).
 /// </summary>
 public sealed record CreateUserRequest(
     string UserName, string Password, string Role, DoctorStaffLinkRequest? Doctor, SalesStaffLinkRequest? SalesEmployee);
@@ -76,6 +77,9 @@ internal static class CreateUserEndpoint
                         new SalesEmployeeProfile(sales.FullName, sales.BaseMonthlySalary!.Value, sales.CommissionPercentage!.Value),
                         body.UserName, body.Password, ct);
                     (userId, staffId) = (provisionedSales.UserId, provisionedSales.StaffId);
+                    break;
+                case Roles.Moderator:
+                    userId = await accounts.AddAccountAsync(body.UserName, body.Password, Roles.Moderator, ct);
                     break;
                 default:
                     userId = await accounts.AddAccountAsync(body.UserName, body.Password, Roles.Manager, ct);

@@ -24,12 +24,12 @@ public sealed class TimelineTests(ApiFixture fixture)
         using var sales = await fixture.LoginAsync(s1.UserName);
         using var doctorClient = await fixture.LoginAsync(doctor.UserName);
         var patient = await PatientFixtures.RegisterAsync(sales);
-        var followUp = await CrmFixtures.CreateFollowUpAsync(sales, "RemainingBalance", patientId: patient.Id, dueDate: "2026-11-07", notes: NotesCanary);
-        await Http.ExpectAsync(await sales.PostAsync($"/api/sales/follow-ups/{followUp.Id()}/contact-attempts", new { outcome = "x", notes = AttemptCanary }), HttpStatusCode.Created);
+        var followUp = await CrmFixtures.SeedFollowUpAsync(fixture.Database, s1.StaffId, s1.UserId, "RemainingBalance", patientId: patient.Id, dueDate: "2026-11-07", notes: NotesCanary);
+        await Http.ExpectAsync(await manager.PostAsync($"/api/sales/follow-ups/{followUp}/contact-attempts", new { outcome = "x", notes = AttemptCanary }), HttpStatusCode.Created);
 
         // Lead-stage follow-ups stay on the Lead and never appear in a patient timeline.
         var lead = await CrmFixtures.CreateLeadAsync(sales);
-        await CrmFixtures.CreateFollowUpAsync(sales, "Lead", leadId: lead.Id());
+        await CrmFixtures.SeedFollowUpAsync(fixture.Database, s1.StaffId, s1.UserId, "Lead", leadId: lead.Id());
 
         // Doctor (clinical): follow-ups as type, due date and status only.
         var doctorResponse = await doctorClient.GetAsync($"/api/doctor/patients/{patient.Id}/timeline");
@@ -41,18 +41,24 @@ public sealed class TimelineTests(ApiFixture fixture)
         Assert.Equal("New", doctorEntry.GetProperty("status").GetString());
         Assert.Equal(JsonValueKind.Null, doctorEntry.GetProperty("referenceId").ValueKind);
         Assert.Equal(JsonValueKind.Null, doctorEntry.GetProperty("occurredAt").ValueKind);
-        foreach (var canary in new[] { NotesCanary, AttemptCanary, followUp.Id().ToString(), s1.StaffId.ToString(), "موظف " })
+        foreach (var canary in new[] { NotesCanary, AttemptCanary, followUp.ToString(), s1.StaffId.ToString(), "موظف " })
         {
             Assert.DoesNotContain(canary, doctorBody);
         }
 
-        // Sales (operational) and Manager (full): the follow-up with its reference; never notes or attempts.
-        foreach (var (client, url) in new[] { (sales, $"/api/sales/patients/{patient.Id}/timeline"), (manager, $"/api/manager/patients/{patient.Id}/timeline") })
+        // Owner decision 2026-11-03: Sales / Reception (operational) no longer sees manual follow-ups at all.
+        var salesResponse = await sales.GetAsync($"/api/sales/patients/{patient.Id}/timeline");
+        var salesBody = await salesResponse.Content.ReadAsStringAsync();
+        Assert.DoesNotContain((await Http.JsonAsync(salesResponse)).EnumerateArray(), e => e.GetProperty("kind").GetString() == "FollowUp");
+        Assert.DoesNotContain(followUp.ToString(), salesBody);
+
+        // Manager (full): the follow-up with its reference; never notes or attempts.
+        foreach (var (client, url) in new[] { (manager, $"/api/manager/patients/{patient.Id}/timeline") })
         {
             var response = await client.GetAsync(url);
             var body = await response.Content.ReadAsStringAsync();
             var entry = Assert.Single((await Http.JsonAsync(response)).EnumerateArray());
-            Assert.Equal(followUp.Id(), entry.GetProperty("referenceId").GetGuid());
+            Assert.Equal(followUp, entry.GetProperty("referenceId").GetGuid());
             Assert.NotEqual(JsonValueKind.Null, entry.GetProperty("occurredAt").ValueKind);
             Assert.DoesNotContain(NotesCanary, body);
             Assert.DoesNotContain(AttemptCanary, body);

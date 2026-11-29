@@ -8,6 +8,7 @@ import { SalesEmployeePicker } from '../components/SalesEmployeePicker';
 import { clinicToday } from '../lib/time';
 import { useLoad } from '../lib/useLoad';
 import { OvertimeCard } from './OvertimeCard';
+import { PageHeader } from '../components/ui';
 
 /** FR-STAFF-012..014 (Manager only): Attendance of Assistants and Sales / Reception; no self-check-in, no automatic deduction. */
 export function AttendancePage() {
@@ -48,8 +49,7 @@ export function AttendancePage() {
 
   return (
     <section>
-      <h1>الحضور والوقت الإضافي</h1>
-      <p className="hint">يسجل المدير الحضور يدوياً. الحضور وحده لا يخصم من الراتب.</p>
+      <PageHeader title="الحضور والوقت الإضافي" lead="يسجل المدير الحضور يدوياً. الحضور وحده لا يخصم من الراتب." />
       <ErrorBanner error={error ?? records.error} />
       <div className="card inline">
         <h2>تسجيل حضور</h2>

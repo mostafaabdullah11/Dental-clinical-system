@@ -4,6 +4,7 @@ import type { ManagerAssistant } from '../api/types';
 import { ErrorBanner, Field, StatusBadge } from '../components/Form';
 import { isDecimalText, toTwoDecimals } from '../lib/decimal';
 import { useLoad } from '../lib/useLoad';
+import { PageHeader } from '../components/ui';
 
 // Assistants are staff records only: no account, no login, no role.
 export function AssistantsPage() {
@@ -22,8 +23,7 @@ export function AssistantsPage() {
 
   return (
     <section>
-      <h1>المساعدون</h1>
-      <p className="hint">المساعد سجل موظف فقط، بدون حساب دخول أو صلاحيات في النظام.</p>
+      <PageHeader title="المساعدون" lead="المساعد سجل موظف فقط، بدون حساب دخول أو صلاحيات في النظام." />
       <ErrorBanner error={loadError ?? error} />
       <CreateAssistantForm onCreated={() => void reload()} />
       <table>

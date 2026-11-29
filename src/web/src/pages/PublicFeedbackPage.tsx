@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useParams } from 'react-router-dom';
+import { Logo } from '../components/brand/Logo';
 
 interface PublicForm {
   state: 'Open' | 'feedback.already_submitted';
@@ -49,11 +50,12 @@ export function PublicFeedbackPage() {
 
   return (
     <main className="public-feedback">
-      {state === 'loading' && <p>جارٍ التحميل…</p>}
-      {state === 'invalid' && <p>هذا الرابط غير صالح.</p>}
-      {state === 'error' && <p>تعذر إرسال الطلب الآن. يرجى المحاولة لاحقاً.</p>}
-      {state === 'already' && <p>شكراً لك، تم استلام تقييمك لهذه الزيارة.</p>}
-      {state === 'done' && <p>شكراً لك! تم استلام تقييمك.</p>}
+      <Logo className="public-logo" label="Dawood Dental Clinic" />
+      {state === 'loading' && <p className="public-note">جارٍ التحميل…</p>}
+      {state === 'invalid' && <p className="public-note">هذا الرابط غير صالح.</p>}
+      {state === 'error' && <p className="public-note">تعذر إرسال الطلب الآن. يرجى المحاولة لاحقاً.</p>}
+      {state === 'already' && <p className="public-note">شكراً لك، تم استلام تقييمك لهذه الزيارة.</p>}
+      {state === 'done' && <p className="public-note">شكراً لك! تم استلام تقييمك.</p>}
       {state === 'open' && form?.form && (
         <form className="card narrow" onSubmit={(e) => void submit(e)}>
           <h1>{form.form.title}</h1>

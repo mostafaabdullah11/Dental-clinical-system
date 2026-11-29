@@ -1,5 +1,6 @@
 using Clinic.Modules.Configuration.Contracts;
 using Clinic.Modules.Finance.Contracts;
+using Clinic.Modules.Patients.Contracts;
 using Clinic.Modules.Patients.Contracts.Contact;
 using Clinic.Modules.Payroll.Domain;
 using Clinic.Modules.Staff.Contracts;
@@ -182,10 +183,14 @@ internal sealed class DoctorPayrollService(DbContext db, IPayrollLedgerSource le
 /// FR-PAYROLL-001..007 / -012: Net = Base + Commission + Bonus − Deductions. One commission item per net allocation of the
 /// employee's Lead-sourced patients in the month, at the rate in force at the collection (snapshotted); Walk-In → none;
 /// allocations at or after the employee's deactivation → none (never transferred); a reversal uses the original's rate.
+/// Owner decision 2026-11-13 — the Arrival gate: a Lead-sourced patient's money earns commission only once the patient has
+/// genuinely come to the clinic (a recorded Arrival or a finalized Visit; a booking, a confirmation or a No Show never counts).
+/// Money collected before that first presence earns nothing until it happens, and then belongs to the month of the presence — at
+/// the rate in force when it was collected. The gate decides eligibility only: amounts, rates and items are computed as before.
 /// </summary>
 internal sealed class SalesPayrollService(
     DbContext db, IPayrollLedgerSource ledger, IStaffCompensationSource staff, IPatientAttributionSource attribution, PayrollCalendar calendar, IAuditWriter audit,
-    ICurrentActor actor, IClock clock)
+    ICurrentActor actor, IClock clock, IPatientPresenceSource presence)
 {
     public async Task<SalesPayroll> CreateDraftAsync(Guid employeeId, string month, CancellationToken ct)
     {
@@ -275,8 +280,12 @@ internal sealed class SalesPayrollService(
     public async Task<List<SalesPayrollCommissionItem>> CommissionLinesAsync(Guid payrollId, SalesEmployeeCompensation employee, PayrollMonth period,
         CancellationToken ct)
     {
-        var allocations = await ledger.AllocationsAsync(period.FromUtc, period.ToUtc, ct);
+        // The month's collections, plus money collected earlier from patients who first came to the clinic in this month.
+        var arrivedThisMonth = await presence.FirstPresentBetweenAsync(period.FromUtc, period.ToUtc, ct);
+        var allocations = (await ledger.AllocationsAsync(period.FromUtc, period.ToUtc, ct))
+            .Concat(await ledger.AllocationsBeforeAsync(arrivedThisMonth, period.FromUtc, ct)).ToList();
         var attributions = await attribution.AttributionsAsync(allocations.Select(a => a.PatientId), ct);
+        var firstPresence = await presence.FirstPresenceAsync(allocations.Select(a => a.PatientId), ct);
         var lines = new List<SalesPayrollCommissionItem>();
         foreach (var a in allocations)
         {
@@ -285,7 +294,19 @@ internal sealed class SalesPayrollService(
                 continue; // Walk-In / Direct (no Original Sales) or another employee's patient: no item (FR-PAYROLL-004)
             }
 
-            if (employee.DeactivatedAt is { } deactivated && a.AllocatedAt >= deactivated)
+            if (!firstPresence.TryGetValue(a.PatientId, out var cameAt))
+            {
+                continue; // the patient has never come to the clinic: not eligible (Owner decision 2026-11-13)
+            }
+
+            // The commission is earned at the collection, or at the first presence when the money came before it.
+            var earnedAt = a.AllocatedAt > cameAt ? a.AllocatedAt : cameAt;
+            if (earnedAt < period.FromUtc || earnedAt >= period.ToUtc)
+            {
+                continue; // it belongs to the month of the first presence, not to this one
+            }
+
+            if (employee.DeactivatedAt is { } deactivated && earnedAt >= deactivated)
             {
                 continue; // inactive Sales receives no new commission; nothing is redirected (FR-PAYROLL-005)
             }

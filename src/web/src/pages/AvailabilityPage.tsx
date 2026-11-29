@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api/client';
-import type { AvailabilityWeek } from '../api/task3';
+import type { AvailabilityWeek, WorkingHoursRange, WorkingSchedule } from '../api/task3';
 import type { ManagerDoctor } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { ErrorBanner } from '../components/Form';
 import { addDays, clinicToday, formatDate } from '../lib/time';
 import { useLoad } from '../lib/useLoad';
+import { PageHeader } from '../components/ui';
 
 interface RangeRow {
   date: string;
@@ -14,8 +15,9 @@ interface RangeRow {
 }
 
 /**
- * FR-SCH-001 / -002 (Manager): weekly availability per Doctor — draft ranges, then publish. Live ranges of one Doctor
- * never overlap (availability only: appointments may overlap). Saving withdraws the previous ranges (kept as history).
+ * FR-SCH-001 / -002 (Manager): a week that differs from the Doctor's standing working week (set on the Doctors page, Owner decision
+ * 2026-10-31) — draft ranges, then publish; a published week replaces the standing hours for its seven days. Live ranges of one
+ * Doctor never overlap (availability only: appointments may overlap). Saving withdraws the previous ranges (kept as history).
  */
 export function AvailabilityPage() {
   const { me } = useAuth();
@@ -28,6 +30,14 @@ export function AvailabilityPage() {
   const [saved, setSaved] = useState('');
 
   const url = doctorId ? `/api/manager/doctors/${doctorId}/availability/${weekStart}` : null;
+  const [standingRanges, setStandingRanges] = useState<WorkingHoursRange[]>([]);
+
+  useEffect(() => {
+    setStandingRanges([]);
+    if (doctorId) {
+      api.get<WorkingSchedule>(`/api/manager/doctors/${doctorId}/working-hours`).then((s) => setStandingRanges(s.ranges), () => setStandingRanges([]));
+    }
+  }, [doctorId]);
 
   const load = useCallback(async () => {
     if (!url) {
@@ -70,7 +80,7 @@ export function AvailabilityPage() {
     setSaved('');
     try {
       setWeek(await api.post<AvailabilityWeek>(`${url}/publish`, undefined, week?.version));
-      setSaved('تم نشر الإتاحة. تظهر الآن للمبيعات / الاستقبال.');
+      setSaved('تم نشر الأسبوع. يحل محل الجدول الثابت لهذه الأيام ويظهر للطبيب والاستقبال.');
     } catch (e) {
       setError(e);
     }
@@ -80,7 +90,8 @@ export function AvailabilityPage() {
 
   return (
     <section>
-      <h1>إتاحة الأطباء الأسبوعية</h1>
+      <PageHeader title="جداول الأطباء — أسابيع استثنائية" />
+      <p className="hint">الجدول الأسبوعي الثابت لكل طبيب يُحدَّد من صفحة «الأطباء» ويُطبَّق تلقائياً. استخدم هذه الصفحة فقط لأسبوع مختلف (إجازة أو تغيير ساعات): الأسبوع المنشور يحل محل الجدول الثابت لأيامه السبعة.</p>
       <div className="card inline">
         <label className="field">
           <span>الطبيب</span>
@@ -104,7 +115,8 @@ export function AvailabilityPage() {
       {doctorId && week && (
         <div className="card">
           <p>
-            الحالة: <strong>{week.status === 'Published' ? 'منشورة' : week.status === 'Draft' ? 'مسودة' : 'لا توجد إتاحة بعد'}</strong>
+            الحالة:{' '}
+            <strong>{week.status === 'Published' ? 'منشور (يحل محل الجدول الثابت)' : week.status === 'Draft' ? 'مسودة (لم يُطبَّق بعد)' : 'يُطبَّق الجدول الثابت'}</strong>
           </p>
           <table>
             <thead>
@@ -145,6 +157,11 @@ export function AvailabilityPage() {
           <div className="actions">
             <button type="button" className="secondary" onClick={() => setRows([...rows, { date: weekStart, start: '09:00', end: '13:00' }])}>
               إضافة فترة
+            </button>
+            <button type="button" className="secondary" disabled={standingRanges.length === 0}
+              onClick={() => setRows(days.flatMap((d) => standingRanges.filter((h) => h.weekday === new Date(`${d}T12:00:00Z`).getUTCDay())
+                .map((h) => ({ date: d, start: h.start.slice(0, 5), end: h.end.slice(0, 5) }))))}>
+              نسخ الجدول الثابت لهذا الأسبوع
             </button>
             <button type="button" onClick={() => void save()}>
               حفظ كمسودة

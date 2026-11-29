@@ -11,20 +11,23 @@ namespace Clinic.IntegrationTests.Patients;
 /// <summary>AC-PAT-001, AC-PAT-002 (seam), AC-PAT-003, AC-PAT-005.</summary>
 public sealed class RegistrationTests(ApiFixture fixture)
 {
-    [Fact] // AC-PAT-001 (a)
+    [Fact] // AC-PAT-001 (a); Owner correction 2026-11-05: Sales / Reception registers Walk-In patients (no Original Sales, itself responsible)
     public async Task Sales_registers_a_walk_in_patient_without_original_sales()
     {
         using var manager = await fixture.ManagerAsync();
         var sales = await fixture.CreateSalesAsync(manager);
         using var client = await fixture.LoginAsync(sales.UserName);
-
-        var response = await client.PostAsync("/api/sales/patients", new
+        var body = new
         {
-            fullName = "أحمد علي", dateOfBirth = "1985-03-02", phone = "01012345678", whatsapp = "01012345678",
+            fullName = "أحمد علي " + Guid.NewGuid().ToString("N")[..6], dateOfBirth = "1985-03-02", phone = "01012345678", whatsapp = "01012345678",
             email = "ahmed@example.com", address = "القاهرة", crmNotes = "يفضل المواعيد المسائية",
-        });
+        };
 
-        var dto = await Http.JsonAsync(response, HttpStatusCode.Created);
+        // The Moderator's intake route stays the Moderator's.
+        await Http.ProblemAsync(await client.PostAsync("/api/moderator/patients",
+            new { body.fullName, body.dateOfBirth, body.phone, salesEmployeeId = sales.StaffId }), HttpStatusCode.Forbidden);
+
+        var dto = await Http.JsonAsync(await client.PostAsync("/api/sales/patients", body), HttpStatusCode.Created);
         Assert.Matches("^P-\\d{6}$", dto.GetProperty("patientCode").GetString());
         Assert.Equal("WalkIn", dto.GetProperty("patientSource").GetString());
         Assert.Equal(JsonValueKind.Null, dto.GetProperty("originalSalesEmployee").ValueKind);
@@ -34,6 +37,21 @@ public sealed class RegistrationTests(ApiFixture fixture)
             $"SELECT patient_source || '|' || coalesce(original_sales_employee_id::text, '') FROM patients.patient_contacts WHERE patient_id = '{id}'"));
         Assert.Equal(sales.UserId.ToString(), await fixture.Database.ScalarAsync<string>(
             $"SELECT created_by_user_id::text FROM patients.patients WHERE id = '{id}'"));
+        // The registrar is the responsible employee (responsibility only); it was not a request member and it is not Original Sales.
+        Assert.Equal(sales.StaffId, dto.GetProperty("responsibleSalesEmployee").GetProperty("id").GetGuid());
+        Assert.Equal(1, await fixture.Database.ScalarAsync<long>($"SELECT count(*) FROM patients.patients WHERE full_name = '{body.fullName}'"));
+        var spoof = $$"""{"fullName":"x","dateOfBirth":"1990-01-01","responsibleSalesEmployeeId":"{{Guid.NewGuid()}}"}""";
+        await Http.ProblemAsync(await client.PostAsync("/api/sales/patients", spoof), HttpStatusCode.BadRequest);
+
+        // A Manager registration is unchanged: Walk-In, no Original Sales and no responsible employee.
+        var byManager = (await Http.JsonAsync(await manager.PostAsync("/api/manager/patients", body with { }), HttpStatusCode.Created)).GetProperty("patient");
+        Assert.Equal(JsonValueKind.Null, byManager.GetProperty("responsibleSalesEmployee").ValueKind);
+
+        // The patient stays fully workable by Sales: open, edit contact.
+        var view = await Http.JsonAsync(await client.GetAsync($"/api/sales/patients/{id}"));
+        await Http.JsonAsync(await client.PutAsync($"/api/sales/patients/{id}/contact",
+            new { phone = "01012345679", whatsapp = (string?)null, email = (string?)null, address = (string?)null, crmNotes = (string?)null },
+            view.GetProperty("contactVersion").GetString()));
         Assert.Equal("true", await fixture.Database.ScalarAsync<string>($"SELECT (registered_at IS NOT NULL)::text FROM patients.patients WHERE id = '{id}'"));
     }
 
@@ -92,6 +110,8 @@ public sealed class RegistrationTests(ApiFixture fixture)
         var response = await client.PostAsync("/api/sales/patients", new { fullName = "مريض", dateOfBirth = "1990-01-01" });
         await Http.ProblemAsync(response, HttpStatusCode.Forbidden);
         await Http.ProblemAsync(await client.PostAsync("/api/manager/patients", new { fullName = "مريض", dateOfBirth = "1990-01-01" }), HttpStatusCode.Forbidden);
+        await Http.ProblemAsync(await client.PostAsync("/api/moderator/patients", new { fullName = "مريض", dateOfBirth = "1990-01-01", phone = "01000000000" }),
+            HttpStatusCode.Forbidden);
     }
 
     [Fact] // AC-PAT-001: contact values audited as restricted rows; patients.registered event names the source only

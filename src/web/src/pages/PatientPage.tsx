@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 import { api } from '../api/client';
 import {
   sourceLabels,
-  type DoctorPatient,
   type ManagerDoctor,
   type ManagerPatient,
   type PatientAssignment,
@@ -11,55 +10,28 @@ import {
 } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { ErrorBanner, Field } from '../components/Form';
-import { MedicalIntakeEditor, MedicalIntakeReadOnly } from '../components/MedicalIntake';
+import { MedicalIntakeEditor } from '../components/MedicalIntake';
 import { DoctorClinicalSection, SalesPatientSection } from '../components/PatientTask3';
 import { PatientFinance } from '../components/PatientFinance';
 import { PatientTimeline } from '../components/PatientTimeline';
+import { DoctorPatientWorkspace } from './doctor/DoctorPatientWorkspace';
 import { formatAge } from '../lib/patients';
+import { BOOKING_NOT_CREATED, type PatientFileState } from '../lib/salesPatients';
 
 export function PatientPage() {
   const { id = '' } = useParams();
   const { can } = useAuth();
   // Audience is chosen by permission: Sales / Manager hold contact keys; Doctors hold only clinical keys.
-  return can('Patients.Contact.Read') ? <ContactAudiencePatient id={id} /> : <DoctorPatientView id={id} />;
-}
-
-/** Doctor profile (FR-PAT-007): no contact data exists in this DTO; the intake is read-only. */
-function DoctorPatientView({ id }: { id: string }) {
-  const [patient, setPatient] = useState<DoctorPatient | null>(null);
-  const [error, setError] = useState<unknown>(null);
-
-  useEffect(() => {
-    api.get<DoctorPatient>(`/api/doctor/patients/${id}`).then(setPatient, setError);
-  }, [id]);
-
-  if (!patient) {
-    return <ErrorBanner error={error} />;
-  }
-
-  return (
-    <section>
-      <h1>
-        {patient.fullName} — {patient.patientCode}
-      </h1>
-      <div className="card narrow">
-        <p>العمر: {formatAge(patient.ageDisplay)}</p>
-        {patient.dateOfBirth && <p>تاريخ الميلاد: {patient.dateOfBirth}</p>}
-        <p>الطبيب الحالي: {patient.currentDoctor?.name ?? '—'}</p>
-        <p>الشكوى الرئيسية: {patient.chiefComplaint ?? '—'}</p>
-        <p className="hint">تعديل الشكوى الرئيسية يتطلب زيارة مفتوحة للطبيب.</p>
-      </div>
-      <MedicalIntakeReadOnly patientId={id} />
-      <DoctorClinicalSection patientId={id} />
-      <PatientTimeline url={`/api/doctor/patients/${id}/timeline`} />
-    </section>
-  );
+  return can('Patients.Contact.Read') ? <ContactAudiencePatient id={id} /> : <DoctorPatientWorkspace id={id} />;
 }
 
 /** Sales / Manager view (FR-PAT-006): contact data, identity / contact edits, intake, and Manager reassignment. */
 function ContactAudiencePatient({ id }: { id: string }) {
   const { me, can } = useAuth();
   const isManager = me?.role === 'MANAGER';
+  // Set by «حفظ المريض» on the registration page (Owner decision 2026-11-01): the new patient's file opens with a confirmation.
+  const arrival = useLocation().state as PatientFileState | null;
+  const registered = arrival?.registered;
   const [patient, setPatient] = useState<SalesPatient | null>(null);
   const [chiefComplaint, setChiefComplaint] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -88,6 +60,13 @@ function ContactAudiencePatient({ id }: { id: string }) {
 
   return (
     <section>
+      {registered && (
+        <div className="ok" role="status">
+          {arrival?.bookingSkipped
+            ? `${BOOKING_NOT_CREATED}: «${registered}» مسجّل برقم الملف ${patient.patientCode}، ويمكن حجز موعد له في أي وقت.`
+            : `تم تسجيل المريض «${registered}» بنجاح برقم الملف ${patient.patientCode}. يمكنك الآن استكمال الاستبيان الطبي أدناه أو حجز موعد.`}
+        </div>
+      )}
       <h1>
         {patient.fullName} — {patient.patientCode}
       </h1>
@@ -95,6 +74,7 @@ function ContactAudiencePatient({ id }: { id: string }) {
         <p>العمر: {formatAge(patient.ageDisplay)}</p>
         <p>المصدر: {sourceLabels[patient.patientSource]}</p>
         {patient.originalSalesEmployee && <p>موظف المبيعات الأصلي: {patient.originalSalesEmployee.name}</p>}
+        {patient.responsibleSalesEmployee && <p>موظف المبيعات المسؤول: {patient.responsibleSalesEmployee.name}</p>}
         <p>الطبيب الحالي: {patient.currentDoctor?.name ?? 'لم يُعيَّن بعد'}</p>
         <p>تاريخ التسجيل: {new Date(patient.registeredAt).toLocaleString('ar-EG')}</p>
         <p>رصيد المريض الدائن: {patient.patientCreditBalance ?? '—'} ج.م</p>

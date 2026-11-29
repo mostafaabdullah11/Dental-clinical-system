@@ -64,6 +64,7 @@ internal sealed record PatientContactView(
     ContactRecord Contact,
     AgeDisplay AgeDisplay,
     SalesEmployeeRefDto? OriginalSalesEmployee,
+    SalesEmployeeRefDto? ResponsibleSalesEmployee,
     CurrentDoctorDto? CurrentDoctor,
     decimal? PatientCreditBalance);
 
@@ -81,17 +82,15 @@ internal sealed class PatientContactViews(
         var today = await presentation.TodayAsync(ct);
         var doctors = await presentation.DoctorsAsync([patient.CurrentDoctorId], ct);
 
-        // The Original Sales Employee is shown only for Lead-sourced patients (FR-PAT-006).
-        SalesEmployeeRefDto? original = null;
-        if (contact is { PatientSource: PatientSources.Lead, OriginalSalesEmployeeId: { } salesId })
-        {
-            var names = await staff.SalesEmployeeNamesAsync([salesId], ct);
-            original = new SalesEmployeeRefDto(salesId, names.GetValueOrDefault(salesId) ?? string.Empty);
-        }
+        // The Original Sales Employee is shown only for Lead-sourced patients (FR-PAT-006); the responsible employee only when a Moderator
+        // assigned one at registration (Owner decision 2026-11-03).
+        var originalId = contact is { PatientSource: PatientSources.Lead, OriginalSalesEmployeeId: { } salesId } ? salesId : (Guid?)null;
+        var names = await staff.SalesEmployeeNamesAsync(new[] { originalId, contact.ResponsibleSalesEmployeeId }.OfType<Guid>(), ct);
+        SalesEmployeeRefDto? Ref(Guid? id) => id is { } value ? new SalesEmployeeRefDto(value, names.GetValueOrDefault(value) ?? string.Empty) : null;
 
         return new PatientContactView(patient, contact,
             PatientPresentation.Age(patient.DateOfBirth, patient.AgeYearsRecorded, patient.AgeRecordedOn, today),
-            original,
+            Ref(originalId), Ref(contact.ResponsibleSalesEmployeeId),
             patient.CurrentDoctorId is { } d ? doctors.GetValueOrDefault(d) : null,
             await credit.GetCreditBalanceAsync(patientId, ct));
     }

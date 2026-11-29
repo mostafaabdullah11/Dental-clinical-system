@@ -19,6 +19,31 @@ internal static class AvailabilityEndpoints
             .RequirePermission(PermissionKeys.SchedulingAvailabilityPublish).Produces<AvailabilityWeekDto>().Validate<SaveAvailabilityWeekRequest>();
         manager.MapPost("/doctors/{id:guid}/availability/{weekStart}/publish", PublishAsync)
             .RequirePermission(PermissionKeys.SchedulingAvailabilityPublish).Produces<AvailabilityWeekDto>();
+
+        // Owner decision 2026-10-31: the Doctor's standing working week, set by the Manager at creation and changed only by the Manager.
+        manager.MapGet("/doctors/{id:guid}/working-hours", GetWorkingHoursAsync)
+            .RequirePermission(PermissionKeys.SchedulingAvailabilityPublish).Produces<WorkingScheduleDto>();
+        manager.MapPut("/doctors/{id:guid}/working-hours", SaveWorkingHoursAsync)
+            .RequirePermission(PermissionKeys.SchedulingAvailabilityPublish).Produces<WorkingScheduleDto>().Validate<SaveWorkingScheduleRequest>();
+    }
+
+    private static async Task<IResult> GetWorkingHoursAsync(Guid id, HttpResponse response, AvailabilityService availability, CancellationToken ct)
+    {
+        var schedule = await availability.GetWorkingScheduleAsync(id, ct);
+        if (schedule.Version is { } v)
+        {
+            response.Headers.ETag = v;
+        }
+
+        return Results.Ok(schedule);
+    }
+
+    private static async Task<IResult> SaveWorkingHoursAsync(Guid id, SaveWorkingScheduleRequest body, HttpRequest request, HttpResponse response,
+        AvailabilityService availability, CancellationToken ct)
+    {
+        var schedule = await availability.SaveWorkingScheduleAsync(id, body.Ranges, request.Headers.IfMatch.ToString(), ct);
+        response.Headers.ETag = schedule.Version;
+        return Results.Ok(schedule);
     }
 
     private static async Task<IResult> GetAsync(Guid id, DateOnly weekStart, HttpResponse response, AvailabilityService availability, CancellationToken ct)

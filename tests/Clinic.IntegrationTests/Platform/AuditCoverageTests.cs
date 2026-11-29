@@ -39,8 +39,14 @@ public sealed class AuditCoverageTests(ApiFixture fixture)
         await Http.ExpectAsync(await manager.PutAsync($"/api/manager/sales-employees/{sales.StaffId}/commission", new { commissionPercentage = "6.00" }), HttpStatusCode.OK);
         await Http.ExpectAsync(await manager.PutAsync($"/api/manager/sales-employees/{sales.StaffId}/base-salary", new { baseMonthlySalary = "6500.00" }), HttpStatusCode.OK);
 
-        // Patient events: registration, Sales contact view, contact edit (restricted), intake create / update, Doctor open, Manager view, reassignment.
-        var patient = await PatientFixtures.RegisterAsync(salesClient);
+        // Patient events: registration (by the Moderator, Owner decision 2026-11-03), Sales contact view, contact edit (restricted), intake
+        // create / update, Doctor open, Manager view, reassignment.
+        using var moderator = await fixture.LoginAsync((await fixture.CreateModeratorAsync(manager)).UserName);
+        var registered = await Http.JsonAsync(await moderator.PostAsync("/api/moderator/patients",
+            new { fullName = "مريض المراجعة", dateOfBirth = "1991-02-03", phone = "01055566600", salesEmployeeId = sales.StaffId }), HttpStatusCode.Created);
+        var patient = new TestPatient(registered.GetProperty("id").GetGuid(), registered.GetProperty("patientCode").GetString()!);
+        await Http.JsonAsync(await moderator.PostAsync("/api/moderator/leads", new { name = "عميل المراجعة", phone = "01055566601", salesEmployeeId = sales.StaffId }),
+            HttpStatusCode.Created);
         var view = await Http.JsonAsync(await salesClient.GetAsync($"/api/sales/patients/{patient.Id}"));
         await Http.ExpectAsync(await salesClient.PutAsync($"/api/sales/patients/{patient.Id}/contact",
             new { phone = "01055566677", whatsapp = (string?)null, email = (string?)null, address = (string?)null, crmNotes = (string?)null },
@@ -75,7 +81,8 @@ public sealed class AuditCoverageTests(ApiFixture fixture)
                      "identity.password.set_by_manager|MANAGER", "identity.sessions.force_signed_out|MANAGER",
                      "identity.account.deactivated|MANAGER", "identity.account.reactivated|MANAGER", "staff.doctor.deactivated|MANAGER",
                      "staff.doctor.reactivated|MANAGER", "staff.doctor.percentage_changed|MANAGER", "staff.sales_employee.commission_rate_changed|MANAGER",
-                     "staff.sales_employee.base_salary_changed|MANAGER", "patients.registered|SALES_RECEPTION", "patients.contact.viewed|SALES_RECEPTION",
+                     "staff.sales_employee.base_salary_changed|MANAGER", "patients.registered|MODERATOR", "crm.lead.registered_by_intake|MODERATOR",
+                     "patients.contact.viewed|SALES_RECEPTION",
                      "patients.record.opened|DOCTOR", "patients.record.viewed|MANAGER", "patients.doctor_reassigned|MANAGER", "audit.read|MANAGER",
                  })
         {
@@ -99,9 +106,14 @@ public sealed class AuditCoverageTests(ApiFixture fixture)
                OR row_to_json(a)::text LIKE '%{ApiFixture.Password}%' OR row_to_json(a)::text ILIKE '%password_hash%'
                OR row_to_json(a)::text ILIKE '%securityStamp%' OR row_to_json(a)::text ILIKE '%security_stamp%'
             """));
+        // Every user's password hash and security stamp, searched as a substring of every audit row's full JSON. Each row is serialized
+        // once (MATERIALIZED): serializing it once per (row, user) pair made this check quadratic and it outgrew the 30 s command
+        // timeout as the shared test database grew. Same guarantee, linear serialization.
         Assert.Equal(0, await fixture.Database.ScalarAsync<long>("""
-            SELECT count(*) FROM audit.audit_log a JOIN identity.users u
-              ON position(u.password_hash IN row_to_json(a)::text) > 0 OR position(u.security_stamp IN row_to_json(a)::text) > 0
+            WITH rows AS MATERIALIZED (SELECT row_to_json(a)::text AS json FROM audit.audit_log a),
+                 secrets AS MATERIALIZED (SELECT password_hash AS value FROM identity.users WHERE password_hash IS NOT NULL
+                                          UNION ALL SELECT security_stamp FROM identity.users WHERE security_stamp IS NOT NULL)
+            SELECT count(*) FROM rows JOIN secrets ON position(secrets.value IN rows.json) > 0
             """));
         Assert.Equal(0, await fixture.Database.ScalarAsync<long>("SELECT count(*) FROM audit.audit_log WHERE entity_type ILIKE '%data_protection%'"));
     }

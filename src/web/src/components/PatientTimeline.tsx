@@ -17,7 +17,7 @@ const kindLabels: Record<string, string> = {
   Appointment: 'موعد',
   Visit: 'زيارة',
   Treatment: 'علاج',
-  Prescription: 'وصفة طبية',
+  Prescription: 'روشتة العلاج',
   Referral: 'تحويل',
 };
 
@@ -31,7 +31,7 @@ const statusLabels: Record<string, string> = {
 
 /**
  * Audience timeline (FR-PAT-010): the route decides the content — the Doctor sees clinical entries (visits, treatments,
- * prescriptions, referrals), Sales operational ones (appointments, follow-ups, referrals), the Manager both. Payments
+ * prescriptions, referrals), Sales operational ones (appointments, referrals; no follow-ups since 2026-11-03), the Manager both. Payments
  * are added by Finance in Task 4.
  */
 export function PatientTimeline({ url }: { url: string }) {

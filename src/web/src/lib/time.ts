@@ -70,6 +70,12 @@ export function formatClinicTime(iso: string | null | undefined, zone: string | 
   return new Date(iso).toLocaleTimeString('ar-EG', { timeZone: zoneOrDefault(zone), hour: '2-digit', minute: '2-digit' });
 }
 
+/** A calendar date with its year (date of birth, installment due dates), in Arabic. */
+export function formatFullDate(date: string): string {
+  const [y = 0, m = 1, d = 1] = date.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('ar-EG', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' });
+}
+
 export function formatDate(date: string): string {
   const [y = 0, m = 1, d = 1] = date.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('ar-EG', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });

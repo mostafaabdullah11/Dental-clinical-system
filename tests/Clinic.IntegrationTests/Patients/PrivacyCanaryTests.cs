@@ -148,7 +148,9 @@ public sealed class PrivacyCanaryTests(ApiFixture fixture)
 
         Assert.All(routes.Where(r => r.Route.Contains("patients", StringComparison.Ordinal)),
             r => Assert.True(r.Route.StartsWith("/api/doctor/", StringComparison.Ordinal) || r.Route.StartsWith("/api/sales/", StringComparison.Ordinal)
-                             || r.Route.StartsWith("/api/manager/", StringComparison.Ordinal), r.Route));
+                             || r.Route.StartsWith("/api/manager/", StringComparison.Ordinal)
+                             // Owner decision 2026-11-03: the MODERATOR staff role registers patients (intake only; no patient read route).
+                             || r.Route == "/api/moderator/patients", r.Route));
         Assert.All(routes.Where(r => r.Route.Contains("patients", StringComparison.Ordinal)), r => Assert.Equal("permission", r.Kind));
         Assert.DoesNotContain(routes, r => r.Route.StartsWith("/api/patient", StringComparison.OrdinalIgnoreCase)
                                            || r.Route.StartsWith("/api/assistant", StringComparison.OrdinalIgnoreCase)

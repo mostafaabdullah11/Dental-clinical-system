@@ -40,7 +40,7 @@ public sealed class InputSecurityTests(ApiFixture fixture)
             foreach (var url in new[]
                      {
                          $"/api/sales/referrals?status={Uri.EscapeDataString(payload)}", $"/api/sales/feedback-requests?status={Uri.EscapeDataString(payload)}",
-                         $"/api/sales/leads?status={Uri.EscapeDataString(payload)}", $"/api/sales/follow-ups?status={Uri.EscapeDataString(payload)}",
+                         $"/api/sales/leads?status={Uri.EscapeDataString(payload)}", $"/api/manager/follow-ups?open={Uri.EscapeDataString(payload)}",
                          $"/api/manager/reports/financial?from={Uri.EscapeDataString(payload)}",
                      })
             {
@@ -63,7 +63,7 @@ public sealed class InputSecurityTests(ApiFixture fixture)
         using var salesClient = await fixture.LoginAsync(sales.UserName);
 
         var patient = await PatientFixtures.RegisterAsync(salesClient, null, script);
-        var lead = await Http.JsonAsync(await salesClient.PostAsync("/api/sales/leads", new { name = image, notes = script }), HttpStatusCode.Created);
+        var lead = await Clinic.IntegrationTests.Crm.CrmFixtures.CreateLeadAsync(salesClient, notes: script, name: image);
 
         var patientResponse = await salesClient.GetAsync($"/api/sales/patients/{patient.Id}");
         Assert.Equal("application/json", patientResponse.Content.Headers.ContentType?.MediaType);

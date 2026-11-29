@@ -90,7 +90,8 @@ public sealed class JourneyTests(StackFixture stack)
 
         await page.GetByLabel("الاسم الكامل").FillAsync("اختبار " + payload);
         await page.Locator("input[type=date]").FillAsync("1990-01-01");
-        await page.GetByRole(AriaRole.Button, new() { Name = "تسجيل", Exact = true }).ClickAsync();
+        // Owner decision 2026-11-21: registration saves with «حفظ المريض فقط» (no appointment) or «حفظ وحجز موعد».
+        await page.GetByRole(AriaRole.Button, new() { Name = "حفظ المريض فقط", Exact = true }).ClickAsync();
         await page.WaitForURLAsync(new Regex("/patients/[0-9a-f-]{36}"));
 
         Assert.Equal(0, await page.Locator("img[src='x']").CountAsync());

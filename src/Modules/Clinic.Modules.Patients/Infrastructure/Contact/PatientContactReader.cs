@@ -16,6 +16,7 @@ internal sealed record ContactRecord(
     string? CrmNotes,
     string PatientSource,
     Guid? OriginalSalesEmployeeId,
+    Guid? ResponsibleSalesEmployeeId,
     uint RowVersion);
 
 /// <summary>C-Contact reader for Sales / Manager features only. Doctor features cannot reference it (D2, D4).</summary>
@@ -41,7 +42,7 @@ internal sealed class PatientContactReader(DbContext db) : IPatientContactReader
         var ids = patientIds.Distinct().ToList();
         return await db.Set<PatientContact>().AsNoTracking().Where(c => ids.Contains(c.PatientId))
             .Select(c => new ContactRecord(c.PatientId, c.Phone, c.Whatsapp, c.Email, c.Address, c.CrmNotes,
-                c.PatientSource, c.OriginalSalesEmployeeId, c.RowVersion))
+                c.PatientSource, c.OriginalSalesEmployeeId, c.ResponsibleSalesEmployeeId, c.RowVersion))
             .ToDictionaryAsync(c => c.PatientId, cancellationToken);
     }
 

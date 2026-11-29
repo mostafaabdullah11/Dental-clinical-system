@@ -4,6 +4,7 @@ import type { CommissionRevision, ManagerSalesEmployee } from '../api/types';
 import { ErrorBanner, Field, StatusBadge } from '../components/Form';
 import { isDecimalText, toTwoDecimals } from '../lib/decimal';
 import { useLoad } from '../lib/useLoad';
+import { PageHeader } from '../components/ui';
 
 export function SalesPage() {
   const { data: employees, error: loadError, reload } = useLoad<ManagerSalesEmployee[]>('/api/manager/staff/sales-employees');
@@ -21,7 +22,7 @@ export function SalesPage() {
 
   return (
     <section>
-      <h1>المبيعات / الاستقبال</h1>
+      <PageHeader title="المبيعات / الاستقبال" lead="موظفو المبيعات / الاستقبال ورواتبهم ونسب العمولة المؤرخة." />
       <ErrorBanner error={loadError ?? error} />
       <CreateSalesForm onCreated={() => void reload()} />
       <p className="hint">تغيير نسبة العمولة يسري على التحصيلات المستقبلية فقط ولا يعيد حساب أي تحصيل سابق.</p>

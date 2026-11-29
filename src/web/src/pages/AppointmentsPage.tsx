@@ -1,16 +1,23 @@
-import { useState, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useRef, useState, type FormEvent } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import {
-  appointmentKindLabels, isOpenAppointment,
-  type AppointmentKind, type AvailabilitySlots, type SalesAppointment,
+  appointmentKindLabels,
+  type AppointmentKind, type SalesAppointment,
 } from '../api/task3';
 import { useAuth } from '../auth/AuthContext';
 import { ErrorBanner, Field } from '../components/Form';
-import { AppointmentStatusBadge } from '../components/ui';
+import { AppointmentStatusBadge, EmptyState, Loading, PageHeader, Section } from '../components/ui';
 import { DoctorSelect, PatientPicker, type PickedPatient } from '../components/Pickers';
-import { addDays, clinicDayStartIso, clinicLocalToIso, clinicToday, formatClinicTime, formatDate } from '../lib/time';
+import { AppointmentActionButtons, AppointmentActionPanel, hasRowPanel, useAppointmentActions } from '../components/appointments/AppointmentActions';
+import { CalendarButton, DateField, DurationField, SlotsHint, TimeField, useDoctorDay } from '../components/BookingControls';
+import { Icon } from '../components/ui/Icon';
+import { combineStart, durationLabel, durationProblem, formatLongDate, formatTime12, timeOptions, withCurrent } from '../lib/booking';
+import { referralReason, referralStart, type ReferralBooking } from '../lib/referrals';
+import { BOOKING_NOT_CREATED, bookingStart, leaveBooking } from '../lib/salesPatients';
+import { addDays, clinicDayStartIso, clinicLocalToIso, clinicToday, formatClinicTime } from '../lib/time';
 import { useLoad } from '../lib/useLoad';
+import { useLiveReload } from '../live/LiveReload';
 
 /**
  * FR-SCH-003..007, -010 (Sales / Reception and Manager): the day's appointments, booking with a manually entered
@@ -21,142 +28,125 @@ export function AppointmentsPage() {
   const { me, can } = useAuth();
   const zone = me?.clinicTimezone;
   const [params] = useSearchParams();
+  const location = useLocation();
+  // Owner decision 2026-11-15: «حجز موعد» on a Doctor referral opens this form with the referred patient chosen and the referral shown.
+  const referral = referralStart(params.get('patientId'), location.state);
+  const start = referral ? { patient: referral.patient, handOff: false } : bookingStart(params.get('patientId'), location.state);
   const [day, setDay] = useState(() => clinicToday(zone));
   const [doctorFilter, setDoctorFilter] = useState('');
   const from = clinicDayStartIso(day, zone);
   const to = clinicDayStartIso(addDays(day, 1), zone);
   const listUrl = `/api/sales/appointments?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}${doctorFilter ? `&doctorId=${doctorFilter}` : ''}`;
   const { data, error, reload } = useLoad<SalesAppointment[]>(listUrl);
+  // Owner decision 2026-11-21: a booking, reschedule, arrival or status change made elsewhere shows without a refresh (the list only).
+  useLiveReload(() => void reload());
 
   return (
-    <section>
-      <h1>المواعيد</h1>
-      {can('Scheduling.Appointments.Book') && <BookingForm initialPatientId={params.get('patientId')} onBooked={() => void reload()} />}
-      <div className="card inline">
-        <label className="field">
-          <span>اليوم</span>
-          <input type="date" value={day} onChange={(e) => setDay(e.target.value)} />
-        </label>
-        <label className="field">
-          <span>الطبيب</span>
-          <DoctorSelect value={doctorFilter} onChange={setDoctorFilter} required={false} />
-        </label>
-        <p className="hint">{formatDate(day)}</p>
-      </div>
+    <>
+      <PageHeader title="المواعيد" lead="حجز المواعيد ومتابعة اليوم: التأكيد، تسجيل الحضور، الإلغاء وإعادة الجدولة." />
+      {can('Scheduling.Appointments.Book') && (
+        <BookingForm key={start.patient?.id ?? 'none'} initialPatient={start.patient} handOff={start.handOff} referral={referral} onBooked={() => void reload()} />
+      )}
       <ErrorBanner error={error} />
-      <table>
-        <thead>
-          <tr>
-            <th>الوقت</th>
-            <th>المدة</th>
-            <th>المريض</th>
-            <th>الطبيب</th>
-            <th>السبب</th>
-            <th>النوع</th>
-            <th>الحالة</th>
-            <th>الحضور</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          {data?.map((a) => (
-            <AppointmentRow key={a.id} appointment={a} onChanged={() => void reload()} />
-          ))}
-        </tbody>
-      </table>
-      {data && data.length === 0 && <p className="hint">لا توجد مواعيد في هذا اليوم.</p>}
-    </section>
+      <Section
+        title="جدول المواعيد"
+        sub={data ? `${data.length} موعد` : undefined}
+        actions={
+          <div className="schedule-filters">
+            <div className="day-nav" role="group" aria-label="اليوم">
+              <button type="button" className="secondary icon-button" aria-label="اليوم السابق" onClick={() => setDay(addDays(day, -1))}>
+                ›
+              </button>
+              <CalendarButton value={day} onChange={setDay} placeholder="اختر اليوم" label="اختر اليوم" className="day-current" />
+              <button type="button" className="secondary icon-button" aria-label="اليوم التالي" onClick={() => setDay(addDays(day, 1))}>
+                ‹
+              </button>
+              {day !== clinicToday(zone) && (
+                <button type="button" className="ghost" onClick={() => setDay(clinicToday(zone))}>
+                  اليوم
+                </button>
+              )}
+            </div>
+            <label className="field doctor-filter">
+              <span>الطبيب</span>
+              <DoctorSelect value={doctorFilter} onChange={setDoctorFilter} required={false} />
+            </label>
+          </div>
+        }
+      >
+        {!data && !error ? (
+          <Loading />
+        ) : data && data.length === 0 ? (
+          <EmptyState title="لا توجد مواعيد في هذا اليوم" hint={doctorFilter ? 'جرّب إزالة فلتر الطبيب أو اختيار يوم آخر.' : 'اختر يوماً آخر من الأسهم أو التقويم.'} icon="calendar" />
+        ) : (
+          <table className="appointments-table">
+            <thead>
+              <tr>
+                <th>الوقت</th>
+                <th>المريض</th>
+                <th>الطبيب</th>
+                <th>السبب</th>
+                <th>النوع</th>
+                <th>الحالة</th>
+                <th>الحضور</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {data?.map((a) => (
+                <AppointmentRow key={a.id} appointment={a} onChanged={() => void reload()} />
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Section>
+    </>
   );
 }
 
 function AppointmentRow({ appointment: a, onChanged }: { appointment: SalesAppointment; onChanged: () => void }) {
-  const { me, can } = useAuth();
+  const { me } = useAuth();
   const zone = me?.clinicTimezone;
-  const [error, setError] = useState<unknown>(null);
-  const [mode, setMode] = useState<'none' | 'cancel' | 'reschedule'>('none');
-  const open = isOpenAppointment(a.status);
-
-  async function run(action: () => Promise<unknown>) {
-    setError(null);
-    try {
-      await action();
-      setMode('none');
-      onChanged();
-    } catch (e) {
-      setError(e);
-    }
-  }
-
-  const status = (s: string, reason: string | null = null) =>
-    run(() => api.post(`/api/sales/appointments/${a.id}/status`, { status: s, reason }, a.version));
+  const actions = useAppointmentActions(a, onChanged);
 
   return (
     <>
       <tr>
-        <td>{formatClinicTime(a.startAt, zone)}</td>
-        <td>{a.durationMinutes} دقيقة</td>
-        <td>
-          <Link to={`/patients/${a.patient.id}`}>
-            {a.patient.patientCode} — {a.patient.fullName}
-          </Link>
-          {a.patient.phone && <div className="hint">{a.patient.phone}</div>}
+        <td className="time-cell" data-label="الوقت">
+          <strong>{formatClinicTime(a.startAt, zone)}</strong>
+          <small>{a.durationMinutes} دقيقة</small>
         </td>
-        <td>{a.doctor.name}</td>
-        <td>
+        <td className="patient-cell" data-label="المريض">
+          <Link to={`/patients/${a.patient.id}`}>{a.patient.fullName}</Link>
+          <small>
+            {a.patient.patientCode}
+            {a.patient.phone && (
+              <>
+                {' · '}
+                <span className="ltr">{a.patient.phone}</span>
+              </>
+            )}
+          </small>
+        </td>
+        <td className="nowrap" data-label="الطبيب">{a.doctor.name}</td>
+        <td data-label="السبب">
           {a.reason}
           {a.salesNotes && <div className="hint">ملاحظات: {a.salesNotes}</div>}
         </td>
-        <td>{appointmentKindLabels[a.kind]}</td>
-        <td>
+        <td data-label="النوع">{appointmentKindLabels[a.kind]}</td>
+        <td data-label="الحالة">
           <AppointmentStatusBadge status={a.status} />
           {a.previousAppointmentId && <div className="hint">بديل لموعد سابق</div>}
         </td>
-        <td>{a.arrivedAt ? `حضر ${formatClinicTime(a.arrivedAt, zone)}` : '—'}</td>
+        <td className="nowrap" data-label="الحضور">{a.arrivedAt ? <span className="badge tone-info">حضر {formatClinicTime(a.arrivedAt, zone)}</span> : '—'}</td>
         <td className="actions">
-          {open && can('Scheduling.Arrival.Record') && !a.arrivedAt && (
-            <button type="button" onClick={() => void run(() => api.post(`/api/sales/appointments/${a.id}/arrival`))}>
-              تسجيل الحضور
-            </button>
-          )}
-          {open && can('Scheduling.Arrival.Void') && a.arrivedAt && (
-            <button type="button" className="secondary" onClick={() => void run(() => api.post(`/api/sales/appointments/${a.id}/arrival/void`))}>
-              إلغاء تسجيل الحضور
-            </button>
-          )}
-          {a.status === 'Scheduled' && can('Scheduling.Appointments.UpdateStatus') && (
-            <button type="button" className="secondary" onClick={() => void status('Confirmed')}>
-              تأكيد
-            </button>
-          )}
-          {open && can('Scheduling.Appointments.UpdateStatus') && (
-            <>
-              <button type="button" className="secondary" onClick={() => void status('NoShow')}>
-                لم يحضر
-              </button>
-              <button type="button" className="secondary" onClick={() => setMode('cancel')}>
-                إلغاء
-              </button>
-            </>
-          )}
-          {open && can('Scheduling.Appointments.Reschedule') && (
-            <button type="button" className="secondary" onClick={() => setMode('reschedule')}>
-              إعادة جدولة
-            </button>
-          )}
+          <AppointmentActionButtons appointment={a} actions={actions} />
         </td>
       </tr>
-      {(mode !== 'none' || error !== null) && (
+      {hasRowPanel(actions) && (
         <tr>
-          <td colSpan={9}>
-            <ErrorBanner error={error} />
-            {mode === 'cancel' && <CancelForm onSubmit={(reason) => void status('Cancelled', reason)} onClose={() => setMode('none')} />}
-            {mode === 'reschedule' && (
-              <RescheduleForm
-                appointment={a}
-                onSubmit={(body) => void run(() => api.post(`/api/sales/appointments/${a.id}/reschedule`, body, a.version))}
-                onClose={() => setMode('none')}
-              />
-            )}
+          <td colSpan={8} className="row-panel">
+            <AppointmentActionPanel appointment={a} actions={actions} />
           </td>
         </tr>
       )}
@@ -164,165 +154,163 @@ function AppointmentRow({ appointment: a, onChanged }: { appointment: SalesAppoi
   );
 }
 
-function CancelForm({ onSubmit, onClose }: { onSubmit: (reason: string) => void; onClose: () => void }) {
-  const [reason, setReason] = useState('');
-  return (
-    <div className="inline">
-      <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="سبب الإلغاء" />
-      <button type="button" onClick={() => onSubmit(reason)} disabled={!reason.trim()}>
-        تأكيد الإلغاء
-      </button>
-      <button type="button" className="link" onClick={onClose}>
-        رجوع
-      </button>
-    </div>
-  );
-}
-
-function RescheduleForm({ appointment, onSubmit, onClose }: {
-  appointment: SalesAppointment;
-  onSubmit: (body: object) => void;
-  onClose: () => void;
+/**
+ * The one booking form. Opened from «حفظ وحجز موعد» (handOff) it starts with the patient just registered; leaving it or a refused
+ * booking never touches that patient, and retrying only books (the patient is not registered again). Owner decision 2026-11-05 (UI only):
+ * the start is chosen as a date and a time and joined into the same clinic-local value as before; the duration keeps the 1–480 rule.
+ */
+function BookingForm({ initialPatient, handOff, referral, onBooked }: {
+  initialPatient: PickedPatient | null;
+  handOff: boolean;
+  referral: ReferralBooking | null;
+  onBooked: () => void;
 }) {
   const { me } = useAuth();
-  const [start, setStart] = useState('');
-  const [duration, setDuration] = useState(String(appointment.durationMinutes));
-  const [doctorId, setDoctorId] = useState(appointment.doctor.id);
-  const [rescheduleReason, setRescheduleReason] = useState('');
-
-  return (
-    <div className="inline wrap">
-      <label className="field">
-        <span>الموعد الجديد</span>
-        <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
-      </label>
-      <label className="field">
-        <span>المدة (دقيقة)</span>
-        <input type="number" min={1} max={480} value={duration} onChange={(e) => setDuration(e.target.value)} />
-      </label>
-      <label className="field">
-        <span>الطبيب</span>
-        <DoctorSelect value={doctorId} onChange={setDoctorId} />
-      </label>
-      <label className="field">
-        <span>سبب إعادة الجدولة</span>
-        <input value={rescheduleReason} onChange={(e) => setRescheduleReason(e.target.value)} />
-      </label>
-      <button
-        type="button"
-        disabled={!start || !rescheduleReason.trim()}
-        onClick={() => onSubmit({
-          startAt: clinicLocalToIso(start, me?.clinicTimezone),
-          durationMinutes: Number(duration),
-          doctorId,
-          reason: null,
-          rescheduleReason,
-        })}
-      >
-        حفظ الموعد الجديد
-      </button>
-      <button type="button" className="link" onClick={onClose}>
-        رجوع
-      </button>
-      <p className="hint">يبقى الموعد القديم في السجل بحالة «أعيدت جدولته» ويُنشأ موعد جديد مرتبط به.</p>
-    </div>
-  );
-}
-
-function BookingForm({ initialPatientId, onBooked }: { initialPatientId: string | null; onBooked: () => void }) {
-  const { me } = useAuth();
+  const navigate = useNavigate();
   const zone = me?.clinicTimezone;
-  const [patient, setPatient] = useState<PickedPatient | null>(
-    initialPatientId ? { id: initialPatientId, patientCode: '', fullName: 'المريض المختار' } : null,
-  );
+  const today = clinicToday(zone);
+  const [patient, setPatient] = useState<PickedPatient | null>(initialPatient);
+  const [bookedFor, setBookedFor] = useState<PickedPatient | null>(null);
   const [doctorId, setDoctorId] = useState('');
-  const [start, setStart] = useState('');
+  const [date, setDate] = useState('');
+  const [time, setTime] = useState('');
   const [duration, setDuration] = useState('30');
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useState(() => (referral ? referralReason(referral) : ''));
   const [salesNotes, setSalesNotes] = useState('');
-  const [kind, setKind] = useState<AppointmentKind>('Standard');
+  const [busy, setBusy] = useState(false);
+  const sending = useRef(false);
   const [error, setError] = useState<unknown>(null);
+  const [missing, setMissing] = useState<string | null>(null);
   const [done, setDone] = useState('');
   const searchUrl = me?.role === 'MANAGER' ? '/api/manager/patients/search' : '/api/sales/patients/search';
+  const slots = useDoctorDay(doctorId, date);
+  const options = withCurrent(timeOptions(date, slots?.ranges ?? [], slots?.booked ?? [], Number(duration), zone), time);
+  const start = combineStart(date, time);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     setError(null);
     setDone('');
+    setMissing(!date ? 'اختر تاريخ الموعد.' : !time ? 'اختر وقت الموعد.' : durationProblem(duration));
+    if (!start || durationProblem(duration) || sending.current) {
+      return;
+    }
+    // One booking per click: a second click while the first is on its way books nothing (no duplicate appointment).
+    sending.current = true;
+    setBusy(true);
     try {
       await api.post('/api/sales/appointments', {
         patientId: patient?.id,
         doctorId,
-        startAt: start ? clinicLocalToIso(start, zone) : null,
+        startAt: clinicLocalToIso(start, zone),
         durationMinutes: duration ? Number(duration) : null,
         reason,
         salesNotes: salesNotes.trim() || null,
-        kind,
+        // Owner decision 2026-11-15: no appointment-type field — every booking from this form is a regular appointment (the API's own
+        // default). Implant follow-ups are booked by the Doctor from the Visit; a rescheduled appointment keeps its original type.
+        kind: 'Standard' satisfies AppointmentKind,
       });
       setDone('تم حجز الموعد.');
+      setBookedFor(patient);
       setReason('');
       setSalesNotes('');
       onBooked();
     } catch (e) {
       setError(e);
+    } finally {
+      sending.current = false;
+      setBusy(false);
     }
   }
 
   return (
-    <form className="card" onSubmit={(e) => void submit(e)}>
-      <h2>حجز موعد</h2>
-      <Field label="المريض" field="patientId" error={error}>
-        <PatientPicker searchUrl={searchUrl} value={patient} onChange={setPatient} />
-      </Field>
-      <Field label="الطبيب" field="doctorId" error={error}>
-        <DoctorSelect value={doctorId} onChange={setDoctorId} />
-      </Field>
-      {doctorId && start && <SlotsHint doctorId={doctorId} day={start.slice(0, 10)} />}
-      <Field label="بداية الموعد" field="startAt" error={error}>
-        <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} required />
-      </Field>
-      <Field label="المدة بالدقائق (تُدخل يدوياً: 1–480)" field="durationMinutes" error={error}>
-        <input type="number" min={1} max={480} value={duration} onChange={(e) => setDuration(e.target.value)} required />
-      </Field>
-      <Field label="سبب الزيارة (يظهر للطبيب)" field="reason" error={error}>
-        <input value={reason} onChange={(e) => setReason(e.target.value)} required />
-      </Field>
-      <Field label="ملاحظات المبيعات (لا تظهر للطبيب)" field="salesNotes" error={error}>
-        <textarea value={salesNotes} onChange={(e) => setSalesNotes(e.target.value)} />
-      </Field>
-      <Field label="نوع الموعد" field="kind" error={error}>
-        <select value={kind} onChange={(e) => setKind(e.target.value as AppointmentKind)}>
-          <option value="Standard">{appointmentKindLabels.Standard}</option>
-          <option value="ImplantFollowUp">{appointmentKindLabels.ImplantFollowUp}</option>
-        </select>
-      </Field>
+    <form className="card booking-card" onSubmit={(e) => void submit(e)}>
+      <div className="booking-head">
+        <span className="booking-icon" aria-hidden="true">
+          <Icon name="calendar" size={20} />
+        </span>
+        <h2>حجز موعد</h2>
+      </div>
+      {handOff && initialPatient && !bookedFor && (
+        <div className="handoff-note" role="status">
+          <span>
+            تم حفظ المريض «{initialPatient.fullName}» برقم الملف {initialPatient.patientCode}. اختر الطبيب والموعد لإكمال الحجز، أو اترك الحجز لوقت
+            لاحق.
+          </span>
+          <button type="button" className="secondary" onClick={() => {
+            const next = leaveBooking(initialPatient);
+            navigate(next.to, { state: next.state });
+          }}>
+            إلغاء الحجز
+          </button>
+        </div>
+      )}
+      {referral && (
+        <div className="referral-note" role="note">
+          <Icon name="refer" size={18} />
+          <span>
+            حجز من تحويل <strong>{referral.doctorName}</strong> — الجهة: <strong>{referral.destination}</strong> — السبب: {referral.reason}
+            {referral.instructions ? ` — تعليمات المتابعة: ${referral.instructions}` : ''}. اختر الطبيب المناسب للخدمة المطلوبة.
+          </span>
+          <Link to="/referrals">العودة إلى التحويلات</Link>
+        </div>
+      )}
+      <div className="booking-grid">
+        <Field label="المريض" field="patientId" error={error} className="wide">
+          <PatientPicker searchUrl={searchUrl} value={patient} onChange={setPatient} />
+        </Field>
+        <Field label="الطبيب" field="doctorId" error={error} className="wide">
+          <DoctorSelect value={doctorId} onChange={setDoctorId} />
+        </Field>
+        <Field label="التاريخ" field="startAt" error={error} className="wide">
+          <DateField value={date} onChange={setDate} today={today} />
+        </Field>
+        <div className="field">
+          <span>الوقت</span>
+          <TimeField value={time} onChange={setTime} options={options} grouped={Boolean(doctorId && slots)} />
+        </div>
+        <Field label="مدة الموعد" field="durationMinutes" error={error}>
+          <DurationField value={duration} onChange={setDuration} />
+        </Field>
+        {doctorId && date && (
+          <div className="slots-hint wide">
+            <SlotsHint slots={slots} />
+          </div>
+        )}
+        <Field label="سبب الزيارة (يظهر للطبيب)" field="reason" error={error} className="wide">
+          <input value={reason} onChange={(e) => setReason(e.target.value)} required placeholder="مثال: كشف أول، متابعة علاج عصب" />
+        </Field>
+        <Field label="ملاحظات المبيعات (لا تظهر للطبيب)" field="salesNotes" error={error} className="wide">
+          <textarea rows={2} value={salesNotes} onChange={(e) => setSalesNotes(e.target.value)} />
+        </Field>
+      </div>
+      {missing && (
+        <div className="error" role="alert">
+          {missing}
+        </div>
+      )}
       <ErrorBanner error={error} />
-      {done && <div className="ok">{done}</div>}
-      <button type="submit" disabled={!patient}>
-        حجز
-      </button>
-      <p className="hint">يُسمح بتداخل المواعيد لنفس الطبيب. الحجز لا يتطلب استكمال التاريخ المرضي.</p>
+      {handOff && error !== null && <p className="hint">{BOOKING_NOT_CREATED} بعد. صحّح بيانات الموعد ثم أعد المحاولة؛ لن يُسجَّل المريض مرة أخرى.</p>}
+      {done && (
+        <div className="ok">
+          {done}
+          {bookedFor && (
+            <>
+              {' '}
+              <Link to={`/patients/${bookedFor.id}`}>فتح ملف المريض</Link>
+            </>
+          )}
+        </div>
+      )}
+      <div className="form-actions booking-actions">
+        <button type="submit" disabled={!patient || busy}>
+          {busy ? 'جارٍ الحجز…' : 'حجز الموعد'}
+        </button>
+        <p className="hint">
+          {start ? `الموعد: ${formatLongDate(date)} — ${formatTime12(time)}، ${durationLabel(Number(duration) || 0)}. ` : ''}
+          يُسمح بتداخل المواعيد لنفس الطبيب. الحجز لا يتطلب استكمال التاريخ المرضي.
+        </p>
+      </div>
     </form>
   );
 }
-
-/** Published availability and already-booked ranges of the chosen Doctor on the chosen day (overlaps stay allowed). */
-function SlotsHint({ doctorId, day }: { doctorId: string; day: string }) {
-  const { me } = useAuth();
-  const { data } = useLoad<AvailabilitySlots>(`/api/sales/availability/slots?doctorId=${doctorId}&from=${day}&to=${day}`);
-  if (!data) {
-    return null;
-  }
-  return (
-    <div className="hint">
-      <div>
-        الإتاحة المنشورة: {data.ranges.length === 0 ? 'لا توجد' : data.ranges.map((r) => `${r.start.slice(0, 5)}–${r.end.slice(0, 5)}`).join('، ')}
-      </div>
-      <div>
-        محجوز: {data.booked.length === 0 ? 'لا يوجد'
-          : data.booked.map((b) => `${formatClinicTime(b.startAt, me?.clinicTimezone)}–${formatClinicTime(b.effectiveEndAt, me?.clinicTimezone)}`).join('، ')}
-      </div>
-    </div>
-  );
-}
-

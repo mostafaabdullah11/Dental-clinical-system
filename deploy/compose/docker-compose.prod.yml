@@ -1,6 +1,9 @@
 # Production / staging stack (DEPLOYMENT_ARCHITECTURE.md §1.1–§1.9). Started ONLY by deploy/scripts/deploy.sh.
 # Images are referenced by DIGEST (written by the deploy script into release.env); nothing is built on the server.
 # Secrets are files in ${CLINIC_SECRETS_DIR} (root-owned, 600) mounted under /run/secrets — never env values, never images.
+# Compose bind-mounts `file:` secrets with the host file's owner and mode (long-syntax uid / gid / mode are ignored outside
+# Swarm), and every container runs non-root: each file must ALSO grant read to the one UID that mounts it — api / worker /
+# migrator 1654, backup 70 — e.g. `setfacl -m u:1654:r` (deploy/local/grant-secret-access.sh does this for the local stack).
 # Separation (verified by ComposeLintTests and the smoke test): api = app_db_conn + dp_cert(+password); worker = worker_db_conn
 # ONLY; migrator = migrator_db_conn only; backup = backup_* only. Only `web` publishes ports.
 name: clinic

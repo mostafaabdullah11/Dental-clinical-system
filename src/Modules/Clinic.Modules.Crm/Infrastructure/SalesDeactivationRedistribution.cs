@@ -18,7 +18,7 @@ namespace Clinic.Modules.Crm.Infrastructure;
 /// Original Sales attribution is never touched and no commission is transferred.
 /// </summary>
 internal sealed class SalesDeactivationRedistribution(
-    DbContext db, IActiveSalesEmployeeDirectory activeSales, IAuditWriter audit, ICurrentActor actor, IClock clock)
+    DbContext db, IActiveSalesEmployeeDirectory activeSales, IAuditWriter audit, ICurrentActor actor, IClock clock, LeadNotices notices)
     : IDomainEventHandler<SalesEmployeeDeactivated>
 {
     public async Task HandleAsync(SalesEmployeeDeactivated domainEvent, CancellationToken cancellationToken)
@@ -53,6 +53,8 @@ internal sealed class SalesDeactivationRedistribution(
             if (item.Lead is { } lead)
             {
                 lead.ResponsibleSalesEmployeeId = to;
+                // Owner decision 2026-11-13: the employee who receives the Lead is told (the deactivated owner is not a recipient any more).
+                await notices.AssignedAsync(lead.Id, to, cancellationToken);
             }
             else
             {

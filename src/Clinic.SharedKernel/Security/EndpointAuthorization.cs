@@ -49,8 +49,21 @@ public static class AnonymousAllowList
     };
 }
 
+/// <summary>
+/// A background request (a live stream the page keeps open) is not user activity: it never renews the sliding session, so the
+/// idle timeout (SECURITY_DESIGN.md §2) still ends a session nobody is using.
+/// </summary>
+public sealed class DoesNotExtendSessionMetadata;
+
 public static class EndpointAuthorizationExtensions
 {
+    public static TBuilder DoesNotExtendSession<TBuilder>(this TBuilder builder)
+        where TBuilder : IEndpointConventionBuilder
+    {
+        builder.WithMetadata(new DoesNotExtendSessionMetadata());
+        return builder;
+    }
+
     public static TBuilder RequirePermission<TBuilder>(this TBuilder builder, params string[] keys)
         where TBuilder : IEndpointConventionBuilder
     {

@@ -68,22 +68,22 @@ public sealed class ClinicDbContext(DbContextOptions<ClinicDbContext> options) :
 
         if (scope.Crm)
         {
-            CrmModule.ConfigureModel(modelBuilder);
+            CrmModule.ConfigureModel(modelBuilder, scope.LeadContacts);
         }
 
         if (scope.Scheduling)
         {
-            SchedulingModule.ConfigureModel(modelBuilder);
+            SchedulingModule.ConfigureModel(modelBuilder, scope.DoctorScheduling);
         }
 
         if (scope.Clinical)
         {
-            ClinicalModule.ConfigureModel(modelBuilder);
+            ClinicalModule.ConfigureModel(modelBuilder, scope.WorkspacePresence);
         }
 
         if (scope.Prescriptions)
         {
-            PrescriptionsModule.ConfigureModel(modelBuilder);
+            PrescriptionsModule.ConfigureModel(modelBuilder, scope.DoctorRx, scope.DoctorRxLocal);
         }
 
         if (scope.Orthodontics)
@@ -93,7 +93,7 @@ public sealed class ClinicDbContext(DbContextOptions<ClinicDbContext> options) :
 
         if (scope.Finance)
         {
-            FinanceModule.ConfigureModel(modelBuilder, scope.Task4Finance);
+            FinanceModule.ConfigureModel(modelBuilder, scope.Task4Finance, scope.DoctorFinance);
         }
 
         if (scope.Feedback)
@@ -126,7 +126,8 @@ public sealed class ClinicDbContext(DbContextOptions<ClinicDbContext> options) :
 
         if (scope.Xref)
         {
-            CrossModuleReferences.Configure(modelBuilder, scope.PatientsXref, scope.CrmXref, scope.Task3Xref, scope.Task4Xref);
+            CrossModuleReferences.Configure(modelBuilder, scope.PatientsXref, scope.CrmXref, scope.Task3Xref, scope.Task4Xref, scope.DoctorXref,
+                scope.DoctorRxLocal, scope.LeadContactsXref, scope.WorkspacePresenceXref);
         }
     }
 }
@@ -134,10 +135,12 @@ public sealed class ClinicDbContext(DbContextOptions<ClinicDbContext> options) :
 internal sealed record ModelScope(bool Identity, bool Audit, bool Configuration, bool Staff, bool Infra, bool Xref,
     bool Patients, bool PatientsXref, bool Notifications, bool Crm, bool CrmXref,
     bool Scheduling, bool Clinical, bool Prescriptions, bool Orthodontics, bool Finance, bool Feedback, bool Task3Xref,
-    bool Task4Config, bool Task4Staff, bool Task4Finance, bool Task4Ortho, bool Payroll, bool Expenses, bool Task4Xref)
+    bool Task4Config, bool Task4Staff, bool Task4Finance, bool Task4Ortho, bool Payroll, bool Expenses, bool Task4Xref,
+    bool DoctorScheduling, bool DoctorFinance, bool DoctorXref, bool DoctorRx, bool DoctorRxLocal, bool LeadContacts, bool LeadContactsXref,
+    bool WorkspacePresence, bool WorkspacePresenceXref)
 {
     public static readonly ModelScope All = new(true, true, true, true, true, true, true, true, true, true, true,
-        true, true, true, true, true, true, true, true, true, true, true, true, true, true);
+        true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true);
 
     public static ModelScope Parse(string? modules)
     {
@@ -154,6 +157,8 @@ internal sealed record ModelScope(bool Identity, bool Audit, bool Configuration,
             set.Contains("Scheduling"), set.Contains("Clinical"), set.Contains("Prescriptions"), set.Contains("Orthodontics"),
             set.Contains("Finance"), set.Contains("Feedback"), set.Contains("Task3Xref"), set.Contains("Task4Config"),
             set.Contains("Task4Staff"), set.Contains("Task4Finance"), set.Contains("Task4Ortho"), set.Contains("Payroll"),
-            set.Contains("Expenses"), set.Contains("Task4Xref"));
+            set.Contains("Expenses"), set.Contains("Task4Xref"), set.Contains("DoctorScheduling"), set.Contains("DoctorFinance"),
+            set.Contains("DoctorXref"), set.Contains("DoctorRx"), set.Contains("DoctorRxLocal"), set.Contains("LeadContacts"),
+            set.Contains("LeadContactsXref"), set.Contains("WorkspacePresence"), set.Contains("WorkspacePresenceXref"));
     }
 }

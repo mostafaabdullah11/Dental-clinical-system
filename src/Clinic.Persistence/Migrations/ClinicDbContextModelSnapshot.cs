@@ -181,6 +181,48 @@ namespace Clinic.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Clinic.Modules.Clinical.Domain.DoctorWorkspacePresence", b =>
+                {
+                    b.Property<Guid>("DoctorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("doctor_id");
+
+                    b.Property<Guid>("PatientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("patient_id");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<DateTimeOffset>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_seen_at");
+
+                    b.Property<DateTimeOffset>("OpenedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("opened_at");
+
+                    b.Property<Guid?>("VisitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("visit_id");
+
+                    b.HasKey("DoctorId", "PatientId")
+                        .HasName("pk_doctor_workspace_presence");
+
+                    b.HasIndex("LastSeenAt")
+                        .HasDatabaseName("ix_doctor_workspace_presence_last_seen_at")
+                        .HasFilter("closed_at IS NULL");
+
+                    b.HasIndex("PatientId")
+                        .HasDatabaseName("ix_doctor_workspace_presence_patient_id");
+
+                    b.HasIndex("VisitId")
+                        .HasDatabaseName("ix_doctor_workspace_presence_visit_id");
+
+                    b.ToTable("doctor_workspace_presence", "clinical");
+                });
+
             modelBuilder.Entity("Clinic.Modules.Clinical.Domain.ImplantDetails", b =>
                 {
                     b.Property<Guid>("TreatmentCaseId")
@@ -1060,8 +1102,16 @@ namespace Clinic.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("interested_service");
 
+                    b.Property<DateTimeOffset?>("LastContactAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_contact_at");
+
+                    b.Property<string>("LastContactOutcome")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("last_contact_outcome");
+
                     b.Property<string>("Name")
-                        .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("name");
@@ -1128,7 +1178,72 @@ namespace Clinic.Persistence.Migrations
                     b.HasIndex("ResponsibleSalesEmployeeId", "NextFollowUpDate")
                         .HasDatabaseName("ix_leads_responsible_sales_employee_id_next_follow_up_date");
 
-                    b.ToTable("leads", "crm");
+                    b.ToTable("leads", "crm", t =>
+                        {
+                            t.HasCheckConstraint("ck_leads_last_contact", "(last_contact_outcome IS NULL) = (last_contact_at IS NULL)");
+
+                            t.HasCheckConstraint("ck_leads_last_contact_outcome", "last_contact_outcome IS NULL OR last_contact_outcome IN ('Interested', 'InterestedBooked', 'NoAnswer', 'WhatsAppSent', 'NotInterested')");
+
+                            t.HasCheckConstraint("ck_leads_name_or_phone", "name IS NOT NULL OR phone IS NOT NULL");
+                        });
+                });
+
+            modelBuilder.Entity("Clinic.Modules.Crm.Domain.LeadContactAttempt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AppointmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("appointment_id");
+
+                    b.Property<DateTimeOffset>("AttemptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("attempted_at");
+
+                    b.Property<Guid>("AttemptedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("attempted_by_user_id");
+
+                    b.Property<Guid>("LeadId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("lead_id");
+
+                    b.Property<DateOnly?>("NextFollowUpDate")
+                        .HasColumnType("date")
+                        .HasColumnName("next_follow_up_date");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("outcome");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lead_contact_attempts");
+
+                    b.HasIndex("AppointmentId")
+                        .HasDatabaseName("ix_lead_contact_attempts_appointment_id");
+
+                    b.HasIndex("AttemptedByUserId")
+                        .HasDatabaseName("ix_lead_contact_attempts_attempted_by_user_id");
+
+                    b.HasIndex("LeadId", "AttemptedAt")
+                        .HasDatabaseName("ix_lead_contact_attempts_lead_id_attempted_at");
+
+                    b.ToTable("lead_contact_attempts", "crm", t =>
+                        {
+                            t.HasCheckConstraint("ck_lead_contact_attempts_booking", "(outcome = 'InterestedBooked') = (appointment_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_lead_contact_attempts_outcome", "outcome IN ('Interested', 'InterestedBooked', 'NoAnswer', 'WhatsAppSent', 'NotInterested')");
+                        });
                 });
 
             modelBuilder.Entity("Clinic.Modules.Crm.Domain.LeadStatusCatalogEntry", b =>
@@ -1344,6 +1459,10 @@ namespace Clinic.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("expense_date");
 
+                    b.Property<Guid?>("IdempotencyKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("idempotency_key");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")
@@ -1381,6 +1500,11 @@ namespace Clinic.Persistence.Migrations
 
                     b.HasIndex("ExpenseDate")
                         .HasDatabaseName("ix_clinic_expenses_expense_date");
+
+                    b.HasIndex("IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_clinic_expenses_idempotency_key")
+                        .HasFilter("idempotency_key IS NOT NULL");
 
                     b.HasIndex("PaymentMethodCode")
                         .HasDatabaseName("ix_clinic_expenses_payment_method_code");
@@ -1464,7 +1588,7 @@ namespace Clinic.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("patient_id");
 
-                    b.Property<short>("Rating")
+                    b.Property<short?>("Rating")
                         .HasColumnType("smallint")
                         .HasColumnName("rating");
 
@@ -1507,6 +1631,8 @@ namespace Clinic.Persistence.Migrations
 
                     b.ToTable("feedback_entries", "feedback", t =>
                         {
+                            t.HasCheckConstraint("ck_feedback_entries_content", "(rating IS NOT NULL OR comment IS NOT NULL) AND (source <> 'PatientWeb' OR rating IS NOT NULL)");
+
                             t.HasCheckConstraint("ck_feedback_entries_rating", "rating BETWEEN 1 AND 5");
 
                             t.HasCheckConstraint("ck_feedback_entries_source", "source IN ('PatientWeb', 'SalesEntered')");
@@ -2390,10 +2516,20 @@ namespace Clinic.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<decimal?>("AbutmentPartAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("abutment_part_amount");
+
                     b.Property<decimal>("Amount")
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)")
                         .HasColumnName("amount");
+
+                    b.Property<decimal?>("CrownPartAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("crown_part_amount");
 
                     b.Property<DateTimeOffset>("EnteredAt")
                         .HasColumnType("timestamp with time zone")
@@ -2413,6 +2549,21 @@ namespace Clinic.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("fixed_lab_expense_id");
 
+                    b.Property<decimal?>("LegacyAccessoriesAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("accessories_amount");
+
+                    b.Property<decimal?>("LegacyImplantFixtureAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("implant_fixture_amount");
+
+                    b.Property<decimal?>("LegacyTarbooshAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("abutment_amount");
+
                     b.Property<string>("Reason")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -2421,6 +2572,11 @@ namespace Clinic.Persistence.Migrations
                     b.Property<int>("RevisionNumber")
                         .HasColumnType("integer")
                         .HasColumnName("revision_number");
+
+                    b.Property<decimal?>("ScrewPartAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("screw_part_amount");
 
                     b.Property<Guid>("TreatmentCaseId")
                         .HasColumnType("uuid")
@@ -2443,7 +2599,73 @@ namespace Clinic.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_fixed_lab_revisions_amount", "amount >= 0");
 
+                            t.HasCheckConstraint("ck_fixed_lab_revisions_crown_abutment_screw", "(crown_part_amount IS NULL AND abutment_part_amount IS NULL AND screw_part_amount IS NULL) OR (crown_part_amount IS NOT NULL AND abutment_part_amount IS NOT NULL AND screw_part_amount IS NOT NULL AND crown_part_amount >= 0 AND abutment_part_amount >= 0 AND screw_part_amount >= 0 AND amount = crown_part_amount + abutment_part_amount + screw_part_amount)");
+
+                            t.HasCheckConstraint("ck_fixed_lab_revisions_implant_parts", "(implant_fixture_amount IS NULL AND accessories_amount IS NULL AND abutment_amount IS NULL) OR (implant_fixture_amount IS NOT NULL AND accessories_amount IS NOT NULL AND abutment_amount IS NOT NULL AND implant_fixture_amount >= 0 AND accessories_amount >= 0 AND abutment_amount >= 0 AND amount = implant_fixture_amount + accessories_amount + abutment_amount)");
+
                             t.HasCheckConstraint("ck_fixed_lab_revisions_role", "(revision_number = 1 AND entered_by_role = 'DOCTOR') OR (revision_number > 1 AND entered_by_role = 'MANAGER')");
+
+                            t.HasCheckConstraint("ck_fixed_lab_revisions_single_breakdown", "crown_part_amount IS NULL OR implant_fixture_amount IS NULL");
+                        });
+                });
+
+            modelBuilder.Entity("Clinic.Modules.Finance.InstallmentPlanRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("EnteredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("entered_at");
+
+                    b.Property<Guid>("EnteredByDoctorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entered_by_doctor_id");
+
+                    b.Property<Guid>("EnteredByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entered_by_user_id");
+
+                    b.Property<short?>("Months")
+                        .HasColumnType("smallint")
+                        .HasColumnName("months");
+
+                    b.Property<Guid>("PatientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("patient_id");
+
+                    b.Property<int>("RevisionNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision_number");
+
+                    b.Property<Guid>("TreatmentCaseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("treatment_case_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_installment_plan_revisions");
+
+                    b.HasIndex("EnteredByDoctorId")
+                        .HasDatabaseName("ix_installment_plan_revisions_entered_by_doctor_id");
+
+                    b.HasIndex("EnteredByUserId")
+                        .HasDatabaseName("ix_installment_plan_revisions_entered_by_user_id");
+
+                    b.HasIndex("PatientId")
+                        .HasDatabaseName("ix_installment_plan_revisions_patient_id");
+
+                    b.HasIndex("TreatmentCaseId", "PatientId")
+                        .HasDatabaseName("ix_installment_plan_revisions_treatment_case_id_patient_id");
+
+                    b.HasIndex("TreatmentCaseId", "RevisionNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ix_installment_plan_revisions_treatment_case_id_revision_number");
+
+                    b.ToTable("installment_plan_revisions", "finance", t =>
+                        {
+                            t.HasCheckConstraint("ck_installment_plan_revisions_months", "months IS NULL OR months BETWEEN 1 AND 120");
                         });
                 });
 
@@ -2482,7 +2704,7 @@ namespace Clinic.Persistence.Migrations
 
                     b.ToTable("roles", "identity", t =>
                         {
-                            t.HasCheckConstraint("ck_roles_name", "name IN ('MANAGER', 'DOCTOR', 'SALES_RECEPTION')");
+                            t.HasCheckConstraint("ck_roles_name", "name IN ('MANAGER', 'DOCTOR', 'SALES_RECEPTION', 'MODERATOR')");
                         });
                 });
 
@@ -2692,7 +2914,7 @@ namespace Clinic.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_notifications_status", "status IN ('Pending', 'Sent', 'Failed', 'Cancelled')");
 
-                            t.HasCheckConstraint("ck_notifications_type", "notification_type IN ('AppointmentTomorrow', 'ImplantFollowUpTomorrow', 'OrthodonticInstallmentDueTomorrow', 'NewDoctorReferral', 'OutstandingPaymentFollowUp', 'PendingFollowUp', 'FeedbackRequestPending')");
+                            t.HasCheckConstraint("ck_notifications_type", "notification_type IN ('AppointmentTomorrow', 'ImplantFollowUpTomorrow', 'OrthodonticInstallmentDueTomorrow', 'NewDoctorReferral', 'OutstandingPaymentFollowUp', 'PendingFollowUp', 'FeedbackRequestPending', 'LeadAssigned', 'LeadReassignedAway', 'LeadUpdated', 'LeadConverted', 'PatientAssigned', 'AppointmentBooked', 'AppointmentRescheduled', 'AppointmentCancelled', 'DoctorNextAppointment', 'DoctorScheduleChanged', 'PatientBalanceDue')");
                         });
                 });
 
@@ -2902,6 +3124,11 @@ namespace Clinic.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("area");
 
+                    b.PrimitiveCollection<string[]>("Areas")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("areas");
+
                     b.Property<Guid?>("ChargeId")
                         .HasColumnType("uuid")
                         .HasColumnName("charge_id");
@@ -2916,7 +3143,9 @@ namespace Clinic.Persistence.Migrations
 
                     b.ToTable("ortho_cases", "orthodontics", t =>
                         {
-                            t.HasCheckConstraint("ck_ortho_cases_appliance", "(area = 'Appliance') = (appliance_type IS NOT NULL)");
+                            t.HasCheckConstraint("ck_ortho_cases_appliance", "('Appliance' = ANY (areas)) = (appliance_type IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_ortho_cases_areas", "cardinality(areas) >= 1 AND areas <@ ARRAY['UpperArch', 'LowerArch', 'Appliance']::text[] AND area = areas[1]");
                         });
                 });
 
@@ -3032,6 +3261,10 @@ namespace Clinic.Persistence.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("phone");
 
+                    b.Property<Guid?>("ResponsibleSalesEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("responsible_sales_employee_id");
+
                     b.Property<uint>("RowVersion")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
@@ -3051,6 +3284,9 @@ namespace Clinic.Persistence.Migrations
 
                     b.HasIndex("OriginalSalesEmployeeId")
                         .HasDatabaseName("ix_patient_contacts_original_sales_employee_id");
+
+                    b.HasIndex("ResponsibleSalesEmployeeId")
+                        .HasDatabaseName("ix_patient_contacts_responsible_sales_employee_id");
 
                     b.ToTable("patient_contacts", "patients", t =>
                         {
@@ -3198,6 +3434,10 @@ namespace Clinic.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("registered_at");
 
+                    b.Property<Guid?>("RegistrationKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("registration_key");
+
                     b.Property<uint>("RowVersion")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
@@ -3213,6 +3453,11 @@ namespace Clinic.Persistence.Migrations
                     b.HasIndex("PatientCode")
                         .IsUnique()
                         .HasDatabaseName("ix_patients_patient_code");
+
+                    b.HasIndex("RegistrationKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_patients_registration_key")
+                        .HasFilter("registration_key IS NOT NULL");
 
                     b.ToTable("patients", "patients", t =>
                         {
@@ -3826,6 +4071,67 @@ namespace Clinic.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Clinic.Modules.Prescriptions.Domain.LocalMedication", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("category");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<string>("Form")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("form");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NormalizedKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("normalized_key");
+
+                    b.Property<string>("Strength")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("strength");
+
+                    b.HasKey("Id")
+                        .HasName("pk_local_medications");
+
+                    b.HasIndex("Category")
+                        .HasDatabaseName("ix_local_medications_category");
+
+                    b.HasIndex("CreatedByUserId")
+                        .HasDatabaseName("ix_local_medications_created_by_user_id");
+
+                    b.HasIndex("NormalizedKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_local_medications_normalized_key");
+
+                    b.ToTable("local_medications", "prescriptions");
+                });
+
             modelBuilder.Entity("Clinic.Modules.Prescriptions.Domain.Prescription", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3892,6 +4198,11 @@ namespace Clinic.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<string>("CatalogCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("catalog_code");
 
                     b.Property<string>("Dosage")
                         .HasMaxLength(200)
@@ -4204,6 +4515,84 @@ namespace Clinic.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_availability_weeks_status", "status IN ('Draft', 'Published')");
                         });
+                });
+
+            modelBuilder.Entity("Clinic.Modules.Scheduling.Domain.DoctorWorkingHours", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("DoctorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("doctor_id");
+
+                    b.Property<TimeOnly>("EndTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("end_time");
+
+                    b.Property<TimeOnly>("StartTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("start_time");
+
+                    b.Property<short>("Weekday")
+                        .HasColumnType("smallint")
+                        .HasColumnName("weekday");
+
+                    b.Property<DateTimeOffset?>("WithdrawnAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("withdrawn_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_doctor_working_hours");
+
+                    b.HasIndex("DoctorId", "Weekday")
+                        .HasDatabaseName("ix_doctor_working_hours_doctor_id_weekday");
+
+                    b.ToTable("doctor_working_hours", "scheduling", t =>
+                        {
+                            t.HasCheckConstraint("ck_doctor_working_hours_order", "end_time > start_time");
+
+                            t.HasCheckConstraint("ck_doctor_working_hours_weekday", "weekday BETWEEN 0 AND 6");
+                        });
+                });
+
+            modelBuilder.Entity("Clinic.Modules.Scheduling.Domain.DoctorWorkingSchedule", b =>
+                {
+                    b.Property<Guid>("DoctorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("doctor_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by_user_id");
+
+                    b.HasKey("DoctorId")
+                        .HasName("pk_doctor_working_schedules");
+
+                    b.HasIndex("UpdatedByUserId")
+                        .HasDatabaseName("ix_doctor_working_schedules_updated_by_user_id");
+
+                    b.ToTable("doctor_working_schedules", "scheduling");
                 });
 
             modelBuilder.Entity("Clinic.Modules.Scheduling.Domain.EffectiveBookedRange", b =>
@@ -4762,6 +5151,29 @@ namespace Clinic.Persistence.Migrations
                         .HasConstraintName("fk_case_work_items_records_record_case_patient");
                 });
 
+            modelBuilder.Entity("Clinic.Modules.Clinical.Domain.DoctorWorkspacePresence", b =>
+                {
+                    b.HasOne("Clinic.Modules.Staff.Domain.Doctor", null)
+                        .WithMany()
+                        .HasForeignKey("DoctorId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_doctor_workspace_presence_doctors_doctor_id");
+
+                    b.HasOne("Clinic.Modules.Patients.Domain.Patient", null)
+                        .WithMany()
+                        .HasForeignKey("PatientId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_doctor_workspace_presence_patients_patient_id");
+
+                    b.HasOne("Clinic.Modules.Clinical.Domain.Visit", null)
+                        .WithMany()
+                        .HasForeignKey("VisitId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("fk_doctor_workspace_presence_visit_visit_id");
+                });
+
             modelBuilder.Entity("Clinic.Modules.Clinical.Domain.ImplantDetails", b =>
                 {
                     b.HasOne("Clinic.Modules.Clinical.Domain.TreatmentCase", null)
@@ -5064,6 +5476,29 @@ namespace Clinic.Persistence.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("fk_leads_lead_statuses_status");
+                });
+
+            modelBuilder.Entity("Clinic.Modules.Crm.Domain.LeadContactAttempt", b =>
+                {
+                    b.HasOne("Clinic.Modules.Scheduling.Domain.Appointment", null)
+                        .WithMany()
+                        .HasForeignKey("AppointmentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("fk_lead_contact_attempts_appointments_appointment_id");
+
+                    b.HasOne("Clinic.Modules.Identity.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("AttemptedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_lead_contact_attempts_users_attempted_by_user_id");
+
+                    b.HasOne("Clinic.Modules.Crm.Domain.Lead", null)
+                        .WithMany()
+                        .HasForeignKey("LeadId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_lead_contact_attempts_leads_lead_id");
                 });
 
             modelBuilder.Entity("Clinic.Modules.Crm.Domain.Referral", b =>
@@ -5498,6 +5933,31 @@ namespace Clinic.Persistence.Migrations
                         .HasConstraintName("fk_fixed_lab_revisions_expenses_expense_case");
                 });
 
+            modelBuilder.Entity("Clinic.Modules.Finance.InstallmentPlanRevision", b =>
+                {
+                    b.HasOne("Clinic.Modules.Staff.Domain.Doctor", null)
+                        .WithMany()
+                        .HasForeignKey("EnteredByDoctorId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_installment_plan_revisions_doctors_entered_by_doctor_id");
+
+                    b.HasOne("Clinic.Modules.Identity.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("EnteredByUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_installment_plan_revisions_users_entered_by_user_id");
+
+                    b.HasOne("Clinic.Modules.Clinical.Domain.TreatmentCase", null)
+                        .WithMany()
+                        .HasForeignKey("TreatmentCaseId", "PatientId")
+                        .HasPrincipalKey("Id", "PatientId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_installment_plan_revisions_cases_case_patient");
+                });
+
             modelBuilder.Entity("Clinic.Modules.Identity.Domain.RolePermission", b =>
                 {
                     b.HasOne("Clinic.Modules.Identity.Domain.Permission", null)
@@ -5657,6 +6117,12 @@ namespace Clinic.Persistence.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("fk_patient_contacts_patients_patient_id");
+
+                    b.HasOne("Clinic.Modules.Staff.Domain.SalesEmployee", null)
+                        .WithMany()
+                        .HasForeignKey("ResponsibleSalesEmployeeId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("fk_patient_contacts_sales_employees_responsible_sales_employee");
                 });
 
             modelBuilder.Entity("Clinic.Modules.Patients.Domain.MedicalHistory.PatientMedicalHistory", b =>
@@ -5844,6 +6310,16 @@ namespace Clinic.Persistence.Migrations
                         .HasConstraintName("fk_sales_commission_items_allocations_allocation_patient");
                 });
 
+            modelBuilder.Entity("Clinic.Modules.Prescriptions.Domain.LocalMedication", b =>
+                {
+                    b.HasOne("Clinic.Modules.Identity.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_local_medications_users_created_by_user_id");
+                });
+
             modelBuilder.Entity("Clinic.Modules.Prescriptions.Domain.Prescription", b =>
                 {
                     b.HasOne("Clinic.Modules.Staff.Domain.Doctor", null)
@@ -5976,6 +6452,32 @@ namespace Clinic.Persistence.Migrations
                         .HasForeignKey("PublishedByUserId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .HasConstraintName("fk_availability_weeks_users_published_by_user_id");
+                });
+
+            modelBuilder.Entity("Clinic.Modules.Scheduling.Domain.DoctorWorkingHours", b =>
+                {
+                    b.HasOne("Clinic.Modules.Scheduling.Domain.DoctorWorkingSchedule", null)
+                        .WithMany()
+                        .HasForeignKey("DoctorId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_doctor_working_hours_doctor_working_schedules_doctor_id");
+                });
+
+            modelBuilder.Entity("Clinic.Modules.Scheduling.Domain.DoctorWorkingSchedule", b =>
+                {
+                    b.HasOne("Clinic.Modules.Staff.Domain.Doctor", null)
+                        .WithOne()
+                        .HasForeignKey("Clinic.Modules.Scheduling.Domain.DoctorWorkingSchedule", "DoctorId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_doctor_working_schedules_doctors_doctor_id");
+
+                    b.HasOne("Clinic.Modules.Identity.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("fk_doctor_working_schedules_users_updated_by_user_id");
                 });
 
             modelBuilder.Entity("Clinic.Modules.Staff.Domain.Assistant", b =>

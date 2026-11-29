@@ -3,6 +3,7 @@ using Clinic.Modules.Finance.Contracts;
 using Clinic.Modules.Orthodontics.Domain;
 using Clinic.SharedKernel.Errors;
 using Clinic.SharedKernel.Events;
+using Clinic.SharedKernel.Money;
 using Clinic.SharedKernel.Persistence;
 using Clinic.SharedKernel.Security;
 using Clinic.SharedKernel.Time;
@@ -31,12 +32,7 @@ internal sealed record InstallmentState(OrthoInstallment Installment, OrthoInsta
 
     public bool IsRegular => Installment.Origin is InstallmentOrigins.Generated or InstallmentOrigins.ManagerAdded;
 
-    public string Status(DateOnly today) =>
-        Remaining <= 0 ? InstallmentStatuses.Paid
-        : Current.DueDate < today ? InstallmentStatuses.Overdue
-        : Applied > 0 ? InstallmentStatuses.PartiallyPaid
-        : Current.DueDate == today ? InstallmentStatuses.Due
-        : InstallmentStatuses.Upcoming;
+    public string Status(DateOnly today) => EqualInstallments.StatusOf(Remaining, Applied, Current.DueDate, today);
 }
 
 /// <summary>Everything about one ortho case, derived from the ledgers (FR-ORT-005 / -013). Nothing here is stored.</summary>
@@ -131,7 +127,7 @@ internal sealed class GenerateScheduleOnChargeEstablished(DbContext db, IClinicS
         }
 
         orthoCase.ChargeId = e.ChargeId;
-        var schedule = Split(e.FinalPrice - terms.DepositAmount, terms.NumberOfMonths);
+        var schedule = EqualInstallments.Split(e.FinalPrice - terms.DepositAmount, terms.NumberOfMonths);
         var firstDue = (await settings.GetClinicTodayAsync(e.ChargedAt, cancellationToken)).AddMonths(1);
         for (var n = 0; n < schedule.Count; n++)
         {
@@ -148,21 +144,24 @@ internal sealed class GenerateScheduleOnChargeEstablished(DbContext db, IClinicS
             NewValue: new { chargeId = e.ChargeId, effective = e.FinalPrice, deposit = terms.DepositAmount, months = terms.NumberOfMonths }));
         await db.SaveChangesAsync(cancellationToken);
     }
-
-    /// <summary>Equal installments in decimal money; the last absorbs the rounding so Σ = total exactly.</summary>
-    public static List<decimal> Split(decimal total, int months)
-    {
-        var each = Math.Round(total / months, 2, MidpointRounding.ToZero);
-        var list = Enumerable.Repeat(each, months - 1).ToList();
-        list.Add(total - each * (months - 1));
-        return list;
-    }
 }
 
 internal sealed class OrthoChargeRegistry(DbContext db) : IOrthoChargeRegistry
 {
     public Task<bool> IsOrthoChargeAsync(Guid chargeId, CancellationToken cancellationToken) =>
         db.Set<OrthoCase>().AnyAsync(o => o.ChargeId == chargeId, cancellationToken);
+
+    public async Task<IReadOnlySet<Guid>> OrthoChargeIdsAsync(IReadOnlyCollection<Guid> chargeIds, CancellationToken cancellationToken)
+    {
+        if (chargeIds.Count == 0)
+        {
+            return new HashSet<Guid>();
+        }
+
+        var ids = chargeIds.ToList();
+        return (await db.Set<OrthoCase>().AsNoTracking().Where(o => o.ChargeId != null && ids.Contains(o.ChargeId.Value))
+            .Select(o => o.ChargeId!.Value).ToListAsync(cancellationToken)).ToHashSet();
+    }
 }
 
 /// <summary>
