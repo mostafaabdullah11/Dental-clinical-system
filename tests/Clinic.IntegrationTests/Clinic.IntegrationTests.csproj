@@ -20,6 +20,8 @@
     <ProjectReference Include="..\..\tools\Clinic.DemoSeed\Clinic.DemoSeed.csproj" />
     <!-- Aliased: both hosts declare a top-level Program. The tests run jobs through the Worker's own composition. -->
     <ProjectReference Include="..\..\src\Clinic.Worker\Clinic.Worker.csproj" Aliases="worker" />
+    <!-- The legacy patient import tool (Owner decision 2026-11-29), aliased for the same reason; tested on synthetic workbooks only. -->
+    <ProjectReference Include="..\..\tools\Clinic.PatientImport\Clinic.PatientImport.csproj" Aliases="patientimport" />
   </ItemGroup>
 
   <ItemGroup>

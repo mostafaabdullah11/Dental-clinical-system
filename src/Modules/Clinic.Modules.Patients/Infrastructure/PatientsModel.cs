@@ -21,7 +21,8 @@ internal static class PatientsModel
             {
                 t.HasCheckConstraint("ck_patients_age_pair", "(age_years_recorded IS NULL) = (age_recorded_on IS NULL)");
                 t.HasCheckConstraint("ck_patients_age_range", "age_years_recorded IS NULL OR (age_years_recorded >= 0 AND age_years_recorded <= 120)");
-                t.HasCheckConstraint("ck_patients_dob_or_age", "date_of_birth IS NOT NULL OR age_years_recorded IS NOT NULL");
+                // Owner decision 2026-11-29: only a legacy-imported patient (old daily sheet, no age recorded there) may lack both.
+                t.HasCheckConstraint("ck_patients_dob_or_age", "date_of_birth IS NOT NULL OR age_years_recorded IS NOT NULL OR legacy_import");
             });
             e.HasKey(x => x.Id);
             e.Property(x => x.PatientCode).HasMaxLength(20)

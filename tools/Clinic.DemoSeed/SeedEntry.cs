@@ -52,7 +52,7 @@ internal static class SeedEntry
                 return Fail($"Unknown command '{command}'. Use 'seed', 'days', 'today', 'sheets-leads' or 'reset'.");
             }
 
-            var refusal = DemoGuard.CheckCurrent(connection, requireThrowawayName: false);
+            var refusal = DemoGuard.CheckCurrent(connection, requireThrowawayName: true);
             if (refusal is not null)
             {
                 return Fail(refusal);

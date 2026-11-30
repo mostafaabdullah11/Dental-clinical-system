@@ -3422,6 +3422,10 @@ namespace Clinic.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
 
+                    b.Property<bool>("LegacyImport")
+                        .HasColumnType("boolean")
+                        .HasColumnName("legacy_import");
+
                     b.Property<string>("PatientCode")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -3465,7 +3469,7 @@ namespace Clinic.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_patients_age_range", "age_years_recorded IS NULL OR (age_years_recorded >= 0 AND age_years_recorded <= 120)");
 
-                            t.HasCheckConstraint("ck_patients_dob_or_age", "date_of_birth IS NOT NULL OR age_years_recorded IS NOT NULL");
+                            t.HasCheckConstraint("ck_patients_dob_or_age", "date_of_birth IS NOT NULL OR age_years_recorded IS NOT NULL OR legacy_import");
                         });
                 });
 

@@ -4,14 +4,17 @@
 # AWS SigV4, write-only credentials). Holds NO private key. Runs as the unprivileged `postgres` user of the base image.
 # The integrity / manifest SQL is the same file the application and the restore drill use (single source of truth).
 
-FROM postgres:18-alpine@sha256:10a5c69a83035ab5239f5620d708520e8b28f5aa1f2b20143e6024532edadfb5
+FROM postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
 # The SQL directory is created explicitly (root-owned 0755): BuildKit applies `COPY --chmod` to the parent directories it
 # creates implicitly, which made /opt/clinic-backup 0444 — untraversable for the unprivileged backup user ("Permission denied").
 # /var/lib/clinic-backup is the `backup_state` volume's mount point: a new named volume takes this directory's owner and mode,
 # so it must exist here owned by the backup user (otherwise the volume root is root:root 0755 and nothing can be written).
+# gosu is removed: this image never starts the database (its own entrypoint, already non-root), and the base image's gosu is built
+# with an old Go toolchain that carries a critical, fixed CVE (CVE-2025-68121) — the Trivy release gate rejects it.
 RUN apk add --no-cache age bash curl coreutils \
  && install -d -o root -g root -m 0755 /opt/clinic-backup/sql \
- && install -d -o 70 -g 70 -m 0700 /var/lib/clinic-backup
+ && install -d -o 70 -g 70 -m 0700 /var/lib/clinic-backup \
+ && rm -f /usr/local/bin/gosu
 COPY --chmod=0555 deploy/backup/backup.sh /usr/local/bin/clinic-backup
 COPY --chmod=0444 src/Clinic.Persistence/Operations/integrity-checks.sql /opt/clinic-backup/sql/integrity-checks.sql
 COPY --chmod=0444 src/Clinic.Persistence/Operations/backup-manifest.sql /opt/clinic-backup/sql/backup-manifest.sql

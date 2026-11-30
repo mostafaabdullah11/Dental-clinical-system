@@ -880,6 +880,35 @@
         }
       }
     },
+    "/api/manager/patients/legacy-import": {
+      "post": {
+        "tags": [
+          "ManagerPatientEndpoints"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LegacyPatientImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagerPatientDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/manager/patients/search": {
       "post": {
         "tags": [
@@ -7441,6 +7470,71 @@
           },
           "total": {
             "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "LegacyPatientImportRequest": {
+        "required": [
+          "fullName",
+          "dateOfBirth",
+          "ageYearsRecorded",
+          "phone",
+          "whatsapp",
+          "email",
+          "address",
+          "crmNotes"
+        ],
+        "type": "object",
+        "properties": {
+          "fullName": {
+            "type": "string"
+          },
+          "dateOfBirth": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "ageYearsRecorded": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "phone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "whatsapp": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "address": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "crmNotes": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "additionalProperties": false

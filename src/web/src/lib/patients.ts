@@ -5,6 +5,10 @@ export function formatAge(age: AgeDisplay): string {
   if (age.kind === 'Computed') {
     return `${age.years} سنة`;
   }
+  if (age.kind === 'NotRecorded') {
+    // Owner decision 2026-11-29: imported from the old daily sheet, which never recorded an age — Reception adds it at the next visit.
+    return 'العمر غير مسجل';
+  }
   return `العمر المسجل عند التسجيل: ${age.years} سنة (سُجّل في ${age.recordedOn ?? '—'})`;
 }
 

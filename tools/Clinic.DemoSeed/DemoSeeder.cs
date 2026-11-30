@@ -16,7 +16,7 @@ public static class DemoSeeder
     /// </summary>
     public static async Task<int> RunAsync(string connectionString, string password = DefaultPassword, bool allowExistingData = false)
     {
-        var refusal = DemoGuard.CheckCurrent(connectionString, requireThrowawayName: false);
+        var refusal = DemoGuard.CheckCurrent(connectionString, requireThrowawayName: true);
         if (refusal is not null)
         {
             Console.Error.WriteLine(refusal);
@@ -40,7 +40,7 @@ public static class DemoSeeder
     /// </summary>
     public static async Task<int> RunTodayAsync(string connectionString, string password = DefaultPassword, DateTimeOffset? anchor = null)
     {
-        var refusal = DemoGuard.CheckCurrent(connectionString, requireThrowawayName: false);
+        var refusal = DemoGuard.CheckCurrent(connectionString, requireThrowawayName: true);
         if (refusal is not null)
         {
             Console.Error.WriteLine(refusal);
@@ -64,7 +64,7 @@ public static class DemoSeeder
     /// </summary>
     public static async Task<int> RunSheetsAndLeadsAsync(string connectionString, string password = DefaultPassword)
     {
-        var refusal = DemoGuard.CheckCurrent(connectionString, requireThrowawayName: false);
+        var refusal = DemoGuard.CheckCurrent(connectionString, requireThrowawayName: true);
         if (refusal is not null)
         {
             Console.Error.WriteLine(refusal);
@@ -85,7 +85,7 @@ public static class DemoSeeder
     /// <summary>Adds the fixed clinic days 12–15 November 2026 to a finished demo (<see cref="DayStories"/>; idempotent). Same exit codes.</summary>
     public static async Task<int> RunDaysAsync(string connectionString, string password = DefaultPassword)
     {
-        var refusal = DemoGuard.CheckCurrent(connectionString, requireThrowawayName: false);
+        var refusal = DemoGuard.CheckCurrent(connectionString, requireThrowawayName: true);
         if (refusal is not null)
         {
             Console.Error.WriteLine(refusal);

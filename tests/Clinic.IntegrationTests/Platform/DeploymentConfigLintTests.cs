@@ -72,7 +72,8 @@ public sealed partial class DeploymentConfigLintTests
         }
     }
 
-    [GeneratedRegex(@"^FROM\s+(\S+)", RegexOptions.Multiline)]
+    // An optional --platform=$BUILDPLATFORM (build stages run natively; the images are multi-arch) precedes the pinned image.
+    [GeneratedRegex(@"^FROM\s+(?:--platform=\S+\s+)?(\S+)", RegexOptions.Multiline)]
     private static partial Regex From();
 
     [Fact]

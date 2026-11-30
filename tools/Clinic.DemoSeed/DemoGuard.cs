@@ -12,7 +12,12 @@ public static partial class DemoGuard
 {
     public const string AdminVariable = "CLINIC_DEMO_PG_ADMIN";
 
-    [GeneratedRegex("^clinic_(dev|demo)(_[a-z0-9]{1,24})?$")]
+    /// <summary>
+    /// The only database names any demo command may write to: clinic_dev, clinic_demo (+ an optional suffix) and the integration
+    /// tests' clinic_test_&lt;12 hex&gt;. Every seed command requires it — not only the reset — so a production database on the same
+    /// machine (e.g. clinic_prod next to the application on one VM) is refused even when the environment variables are unset.
+    /// </summary>
+    [GeneratedRegex("^clinic_(dev|demo)(_[a-z0-9]{1,24})?$|^clinic_test_[0-9a-f]{12}$")]
     private static partial Regex ThrowawayName();
 
     private static readonly HashSet<string> LocalHosts = new(StringComparer.OrdinalIgnoreCase) { "localhost", "127.0.0.1", "::1", "[::1]" };

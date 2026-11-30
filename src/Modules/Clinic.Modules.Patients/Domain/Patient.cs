@@ -32,6 +32,13 @@ internal sealed class Patient : IAuditable, IRowVersioned
     /// </summary>
     public Guid? RegistrationKey { get; init; }
 
+    /// <summary>
+    /// Owner decision 2026-11-29: registered by the Manager's import of the clinic's old daily sheet. Only such a patient may have neither
+    /// a date of birth nor a recorded age (the old sheet never recorded one — nothing is invented); Reception records it through the
+    /// normal identity edit at the next visit. Every other registration still requires one of the two.
+    /// </summary>
+    public bool LegacyImport { get; init; }
+
     public uint RowVersion { get; private set; }
 }
 

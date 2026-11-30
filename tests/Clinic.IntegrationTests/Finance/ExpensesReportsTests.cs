@@ -101,7 +101,16 @@ public sealed class ExpensesReportsTests(ApiFixture fixture)
         var appointment = sales.GetProperty("todaysAppointments").EnumerateArray().First(a => a.GetProperty("patient").GetProperty("id").GetGuid() == w.Patient.Id);
         Assert.NotEqual(JsonValueKind.Null, appointment.GetProperty("arrivedAt").ValueKind); // arrival is a timestamp, never a status
         Assert.Contains(appointment.GetProperty("status").GetString(), new[] { "Completed", "InTreatment", "Scheduled", "Confirmed" });
-        Assert.Contains(sales.GetProperty("outstandingBalances").EnumerateArray(), o => o.GetProperty("patient").GetProperty("id").GetGuid() == w.Patient.Id && o.Money("outstanding") == 500m);
+        // The dashboard card lists the LARGEST balances only; other test classes on the shared database (in parallel on CI) can push a
+        // 500 balance off it. So: if listed, it shows 500 and the card is largest-first; the exact amount comes from the full list.
+        var card = sales.GetProperty("outstandingBalances").EnumerateArray().ToList();
+        var amounts = card.Select(o => o.Money("outstanding")).ToList();
+        Assert.True(amounts.Zip(amounts.Skip(1)).All(p => p.First >= p.Second), "the dashboard card lists the largest balances first");
+        Assert.All(card.Where(o => o.GetProperty("patient").GetProperty("id").GetGuid() == w.Patient.Id), o => Assert.Equal(500m, o.Money("outstanding")));
+        Assert.True(card.Any(o => o.GetProperty("patient").GetProperty("id").GetGuid() == w.Patient.Id) || amounts.All(a => a >= 500m));
+        var full = await Http.JsonAsync(await w.SalesClient.GetAsync("/api/sales/outstanding-balances"));
+        Assert.Contains(full.GetProperty("otherTreatments").GetProperty("patients").EnumerateArray(),
+            o => o.GetProperty("patient").GetProperty("id").GetGuid() == w.Patient.Id && o.Money("outstanding") == 500m);
         foreach (var token in new[] { "attendance", "overtime", "doctorShare", "clinicShare", "percentage", "payroll", "salary" })
         {
             Assert.DoesNotContain(token, sales.GetRawText(), StringComparison.OrdinalIgnoreCase);

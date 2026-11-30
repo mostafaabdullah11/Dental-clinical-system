@@ -348,8 +348,20 @@ public sealed class DemoSeedTests(DemoSeedFixture demo) : IClassFixture<DemoSeed
         Assert.NotNull(DemoGuard.Check(null, null, "Host=localhost;Database=clinic_production;Username=u", requireThrowawayName: true));
         Assert.Null(DemoGuard.Check(null, null, "Host=localhost;Database=clinic_demo_t1;Username=u", requireThrowawayName: true));
 
+        Assert.Null(DemoGuard.Check(null, null, "Host=localhost;Database=clinic_test_0123456789ab;Username=u", requireThrowawayName: true));
+        Assert.NotNull(DemoGuard.Check(null, null, "Host=localhost;Database=clinic_prod;Username=u", requireThrowawayName: true));
+        Assert.NotNull(DemoGuard.Check(null, null, "Host=localhost;Database=clinic_test_prod;Username=u", requireThrowawayName: true));
+
         // The seeder itself evaluates the guard: a remote database is refused before any connection is attempted.
         Assert.Equal(2, await DemoSeeder.RunAsync("Host=db.example.com;Database=clinic;Username=clinic_app;Password=x;Timeout=1"));
+
+        // Every write command refuses a production-named database on THIS machine too (pre-production audit 2026-11-29: the additive
+        // packs used to check only Development + localhost, so a clinic_prod next to the app on one VM would have been accepted).
+        const string prodOnThisMachine = "Host=localhost;Database=clinic_prod;Username=clinic_app;Password=x;Timeout=1";
+        Assert.Equal(2, await DemoSeeder.RunAsync(prodOnThisMachine));
+        Assert.Equal(2, await DemoSeeder.RunDaysAsync(prodOnThisMachine));
+        Assert.Equal(2, await DemoSeeder.RunTodayAsync(prodOnThisMachine));
+        Assert.Equal(2, await DemoSeeder.RunSheetsAndLeadsAsync(prodOnThisMachine));
     }
 
     private static async Task<string> Raw(ApiClient client, string url)

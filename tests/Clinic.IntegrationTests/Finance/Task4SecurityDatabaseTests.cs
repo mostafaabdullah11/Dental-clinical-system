@@ -164,7 +164,7 @@ public sealed class Task4SecurityDatabaseTests(ApiFixture fixture)
         await database.MigrateAsync();
 
         Assert.Equal(before, await database.ColumnAsync(snapshot));
-        Assert.Equal(62, await database.ScalarAsync<long>("SELECT count(*) FROM infra.\"__EFMigrationsHistory\"")); // every migration up to the Owner decisions of 2026-11-27
+        Assert.Equal(64, await database.ScalarAsync<long>("SELECT count(*) FROM infra.\"__EFMigrationsHistory\"")); // every migration up to the Owner decisions of 2026-11-27
         Assert.Equal(3, await database.ScalarAsync<long>("SELECT count(*) FROM configuration.payment_methods"));
         Assert.Equal(32, await database.ScalarAsync<long>("SELECT count(*) FROM expenses.expense_categories")); // 25 active + 7 retired, none deleted
         // Seeded by Identity_Task4Permissions, revoked again by Identity_DoctorModulePermissions (Owner decision 2026-10-31).

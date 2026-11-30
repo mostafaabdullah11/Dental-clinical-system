@@ -40,8 +40,13 @@ for k in 1 2; do
   grep -q "TABLE DATA finance payments" "$W/list${k}.txt"
   echo "   key ${k} alone decrypts; archive lists"
 done
-age -d -i "$W/k1.agekey" "${DUMP%.dump.age}.manifest.tsv.age" | grep -q $'^latest_migration\t.*Infra_BackupGrants'
-if age -d -i "$W/k1.agekey" "${DUMP%.dump.age}.manifest.tsv.age" | grep -q data_protection_keys; then echo "key table in manifest"; exit 1; fi
+# The manifest records the database's latest applied migration (not a fixed name: every new migration changes it). Decrypted
+# once into a variable — a pipe into `grep -q` under pipefail can fail with SIGPIPE when grep stops reading early.
+MANIFEST="$(age -d -i "$W/k1.agekey" "${DUMP%.dump.age}.manifest.tsv.age" | tr -d '\r')"
+LATEST="$(admin -d "$DB" -Atc 'SELECT max(migration_id) FROM infra."__EFMigrationsHistory"' | tr -d '\r')"
+[[ -n "$LATEST" ]] && grep -qx $'latest_migration\t'"${LATEST}" <<<"$MANIFEST" \
+  || { echo "manifest latest_migration is not the database's latest migration (${LATEST})"; exit 1; }
+if grep -q data_protection_keys <<<"$MANIFEST"; then echo "key table in manifest"; exit 1; fi
 
 echo "== restore drill of that backup into a throwaway database (key 2)"
 bash deploy/backup/restore-drill.sh --dump "$DUMP" --manifest "${DUMP%.dump.age}.manifest.tsv.age" --identity "$W/k2.agekey" \

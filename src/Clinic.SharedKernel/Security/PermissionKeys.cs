@@ -32,6 +32,12 @@ public static class PermissionKeys
     /// its own intake key.
     /// </summary>
     public const string PatientsRegister = "Patients.Register";
+
+    /// <summary>
+    /// Owner decision 2026-11-29: the Manager's import of the clinic's old daily sheet (Walk-In patients without a Sales employee; the age
+    /// may be missing because the old sheet never recorded one). MANAGER only.
+    /// </summary>
+    public const string PatientsLegacyImport = "Patients.LegacyImport";
     public const string PatientsTimelineClinical = "Patients.Timeline.Clinical";
     public const string PatientsTimelineOperational = "Patients.Timeline.Operational";
 
@@ -157,6 +163,7 @@ public static class PermissionKeys
         "Patients.Search.Contact",
         "Patients.Timeline.Operational",
         "Patients.Register",
+        "Patients.LegacyImport",
         "Crm.Leads.Manage",
         "Crm.Leads.Create",
         "Crm.Leads.ViewAll",

@@ -38,8 +38,10 @@ public sealed class SalesRegistrationBookingTests(ApiFixture fixture)
         Assert.Equal(0, await fixture.Database.ScalarAsync<long>($"SELECT count(*) FROM crm.leads WHERE converted_patient_id = '{id}' OR phone = '{phone}'"));
 
         // Immediately first in «آخر المرضى», found by phone, and its file opens.
-        var recent = await Http.JsonAsync(await client.GetAsync("/api/sales/patients/recent?page=1&pageSize=10"));
-        Assert.Equal(id, recent.Items().First().Id());
+        // «آخر المرضى» is clinic-wide and newest first; test classes running in parallel on the shared database may register patients
+        // in the same instant (CI on Linux did), so the new patient must be among the newest — not necessarily the very first row.
+        var recent = await Http.JsonAsync(await client.GetAsync("/api/sales/patients/recent?page=1&pageSize=50"));
+        Assert.Contains(recent.Items(), p => p.Id() == id);
         var found = await Http.JsonAsync(await client.PostAsync("/api/sales/patients/search", new { query = phone, page = 1, pageSize = 10 }));
         Assert.Contains(found.Items(), p => p.Id() == id);
         Assert.Equal(name, (await Http.JsonAsync(await client.GetAsync($"/api/sales/patients/{id}"))).GetProperty("fullName").GetString());

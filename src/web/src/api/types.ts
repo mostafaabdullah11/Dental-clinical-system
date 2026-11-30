@@ -77,7 +77,8 @@ export const roleLabels: Record<Role, string> = {
 };
 
 export interface AgeDisplay {
-  kind: 'Computed' | 'Recorded';
+  /** NotRecorded: a patient imported from the old daily sheet without an age (Owner decision 2026-11-29). */
+  kind: 'Computed' | 'Recorded' | 'NotRecorded';
   years: number;
   recordedOn: string | null;
 }

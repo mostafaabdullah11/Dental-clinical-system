@@ -59,6 +59,11 @@ internal static class ManagerPatientEndpoints
                 PermissionKeys.PatientsMedicalHistoryEditIntake)
             .Validate<RegisterPatientWithIntakeRequest>();
 
+        // Owner decision 2026-11-29: the legacy import of the old daily sheet (Manager only; mandatory Idempotency-Key; age may be missing).
+        manager.MapPost("/patients/legacy-import", LegacyImportAsync).Produces<ManagerPatientDto>(StatusCodes.Status201Created)
+            .RequirePermission(PermissionKeys.PatientsLegacyImport)
+            .Validate<LegacyPatientImportRequest>();
+
         manager.MapPost("/patients/search", SearchAsync).Produces<PagedResult<PatientContactListItem>>()
             .RequirePermission(PermissionKeys.PatientsSearchContact)
             .RequireRateLimiting(RateLimitPolicies.PatientSearch)
@@ -84,6 +89,10 @@ internal static class ManagerPatientEndpoints
     private static async Task<IResult> RegisterWithIntakeAsync(RegisterPatientWithIntakeRequest body, HttpRequest request, PatientRegistrationFlow flow,
         PatientContactViews views, DbContext db, CancellationToken ct) =>
         await RespondAsync(await flow.RegisterAsync(body.Patient!, body.MedicalHistory!, null, request, ct), views, db, ct);
+
+    private static async Task<IResult> LegacyImportAsync(LegacyPatientImportRequest body, HttpRequest request, PatientRegistrationFlow flow,
+        PatientContactViews views, DbContext db, CancellationToken ct) =>
+        await RespondAsync(await flow.ImportLegacyAsync(body, request, ct), views, db, ct);
 
     private static async Task<IResult> RespondAsync(PatientRegistrationFlow.Outcome outcome, PatientContactViews views, DbContext db, CancellationToken ct)
     {

@@ -14,6 +14,9 @@ public static class AgeDisplayKinds
 
     /// <summary>"Age recorded at registration: N (recorded on D)"; never aged forward.</summary>
     public const string Recorded = "Recorded";
+
+    /// <summary>Owner decision 2026-11-29: a legacy-imported patient whose old record had no age — «العمر غير مسجل», never a guess.</summary>
+    public const string NotRecorded = "NotRecorded";
 }
 
 /// <summary>Language-neutral age display; the SPA renders the Arabic text (FR-PAT-003).</summary>
@@ -38,7 +41,12 @@ public static class AgeDisplays
             return new AgeDisplay(AgeDisplayKinds.Computed, Math.Max(years, 0), null);
         }
 
-        return new AgeDisplay(AgeDisplayKinds.Recorded, ageYearsRecorded ?? 0, ageRecordedOn);
+        if (ageYearsRecorded is null)
+        {
+            return new AgeDisplay(AgeDisplayKinds.NotRecorded, 0, null); // only a legacy-imported patient (database CHECK)
+        }
+
+        return new AgeDisplay(AgeDisplayKinds.Recorded, ageYearsRecorded.Value, ageRecordedOn);
     }
 }
 

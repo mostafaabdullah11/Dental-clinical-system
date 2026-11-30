@@ -1,4 +1,5 @@
 using Clinic.Modules.Patients.Contracts;
+using Clinic.Modules.Patients.Contracts.Contact;
 using Clinic.Modules.Patients.Domain;
 using Clinic.Modules.Patients.Features.Sales;
 using Clinic.Modules.Patients.Infrastructure.Contact;
@@ -19,6 +20,31 @@ namespace Clinic.Modules.Patients.Features.Shared;
 /// patient and no orphaned history.
 /// </summary>
 public sealed record RegisterPatientWithIntakeRequest(RegisterPatientRequest? Patient, MedicalHistoryIntakeRequest? MedicalHistory);
+
+/// <summary>
+/// Owner decision 2026-11-29: one patient of the legacy import (the clinic's old daily sheet), Manager only. The same fields as the
+/// registration form, but the date of birth / age may both be missing (the old sheet never recorded them; nothing is invented).
+/// </summary>
+public sealed record LegacyPatientImportRequest(
+    string FullName,
+    DateOnly? DateOfBirth,
+    int? AgeYearsRecorded,
+    string? Phone,
+    string? Whatsapp,
+    string? Email,
+    string? Address,
+    string? CrmNotes);
+
+internal sealed class LegacyPatientImportRequestValidator : AbstractValidator<LegacyPatientImportRequest>
+{
+    public LegacyPatientImportRequestValidator()
+    {
+        RuleFor(x => x.FullName).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.AgeYearsRecorded).InclusiveBetween(PatientIdentityRules.MinAge, PatientIdentityRules.MaxAge)
+            .When(x => x.AgeYearsRecorded is not null);
+        ContactRules.Apply(this, x => x.Phone, x => x.Whatsapp, x => x.Email, x => x.Address, x => x.CrmNotes);
+    }
+}
 
 internal sealed class RegisterPatientWithIntakeRequestValidator : AbstractValidator<RegisterPatientWithIntakeRequest>
 {
@@ -64,6 +90,32 @@ internal sealed class PatientRegistrationFlow(DbContext db, PatientRegistration 
             // The same form's first request won the race: answer with the patient it registered.
             db.ChangeTracker.Clear();
             return await ReplayAsync(key.Value, ct) ?? throw AppException.Coded(409, "patient.registration_key_conflict");
+        }
+    }
+
+    /// <summary>
+    /// Owner decision 2026-11-29: one patient of the Manager's legacy import (old daily sheet). The <c>Idempotency-Key</c> is mandatory —
+    /// the importer derives it from the source identity — so running the same import again returns the same patients (200) and registers
+    /// nobody new. Walk-In, no Sales employee, no appointment, no charge; the age may be missing (shown as not recorded).
+    /// </summary>
+    public async Task<Outcome> ImportLegacyAsync(LegacyPatientImportRequest body, HttpRequest request, CancellationToken ct)
+    {
+        var key = OptionalKey(request) ?? throw AppException.Validation("Idempotency-Key", FieldErrorCodes.Required);
+        if (await ReplayAsync(key, ct) is { } replay)
+        {
+            return replay;
+        }
+
+        try
+        {
+            var created = await registration.AddLegacyImportAsync(new PatientIdentityInput(body.FullName, body.DateOfBirth, body.AgeYearsRecorded),
+                new PatientContactInput(body.Phone, body.Whatsapp, body.Email, body.Address, body.CrmNotes), key, ct);
+            return new Outcome(created.PatientId, false);
+        }
+        catch (DbUpdateException e) when (DbErrors.IsUniqueViolation(e, "ix_patients_registration_key"))
+        {
+            db.ChangeTracker.Clear();
+            return await ReplayAsync(key, ct) ?? throw AppException.Coded(409, "patient.registration_key_conflict");
         }
     }
 

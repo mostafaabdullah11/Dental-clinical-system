@@ -59,8 +59,14 @@ public sealed class NotificationTimelineTests(ApiFixture fixture)
         // Cancel one before dispatch: J4 re-validates and cancels its reminder instead of delivering it.
         await Http.JsonAsync(await w.SalesClient.PostAsync($"/api/sales/appointments/{cancelled.Id()}/status",
             new { status = "Cancelled", reason = "اعتذار" }, cancelled.Version()));
-        // scheduled_for is the insert moment (tomorrow's reminder is available today). Other tests share the queue, so
-        // drain in batches until this test's row has been processed.
+        // scheduled_for is the insert moment (tomorrow's reminder is available today). Other tests share the queue and leave due rows
+        // behind (each event fans out to every active Sales user they created), and the dispatcher takes the oldest 200 per run — late
+        // in the run order (CI on Linux) more than 50 runs' worth sat ahead of this row. So this test's own three rows go to the front
+        // of the queue; the dispatcher and its re-validation are exercised exactly as before.
+        await fixture.Database.ExecuteAsync($"""
+            UPDATE notifications.notifications SET scheduled_for = '2000-01-01T00:00:00Z'
+             WHERE recipient_user_id = '{w.Sales.UserId}' AND related_entity_id IN ('{standard.Id()}', '{implant.Id()}', '{cancelled.Id()}')
+            """);
         var standardStatus = $"SELECT status FROM notifications.notifications WHERE related_entity_id = '{standard.Id()}' AND recipient_user_id = '{w.Sales.UserId}'";
         for (var i = 0; i < 50 && await fixture.Database.ScalarAsync<string>(standardStatus) == "Pending"; i++)
         {

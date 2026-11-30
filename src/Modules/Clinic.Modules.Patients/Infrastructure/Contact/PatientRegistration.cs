@@ -41,12 +41,22 @@ internal sealed class PatientRegistration(
         PatientIdentityInput identity, PatientContactInput contact, Guid originalSalesEmployeeId, CancellationToken cancellationToken) =>
         AddAsync(identity, contact, PatientSources.Lead, originalSalesEmployeeId, null, cancellationToken);
 
+    /// <summary>
+    /// Owner decision 2026-11-29: the Manager's import of a patient from the clinic's old daily sheet — a Walk-In with no Original or
+    /// Responsible Sales employee (no commission), marked <see cref="Patient.LegacyImport"/>, and the only registration that may have no
+    /// date of birth and no age. The import's mandatory key makes a repeated run return the same patient.
+    /// </summary>
+    internal Task<RegisteredPatient> AddLegacyImportAsync(PatientIdentityInput identity, PatientContactInput contact, Guid registrationKey,
+        CancellationToken cancellationToken) =>
+        AddAsync(identity, contact, PatientSources.WalkIn, null, null, cancellationToken, registrationKey, legacyImport: true);
+
     private async Task<RegisteredPatient> AddAsync(PatientIdentityInput identity, PatientContactInput contact, string source,
-        Guid? originalSalesEmployeeId, Guid? responsibleSalesEmployeeId, CancellationToken cancellationToken, Guid? registrationKey = null)
+        Guid? originalSalesEmployeeId, Guid? responsibleSalesEmployeeId, CancellationToken cancellationToken, Guid? registrationKey = null,
+        bool legacyImport = false)
     {
         var now = clock.UtcNow;
         var today = await settings.GetClinicTodayAsync(now, cancellationToken);
-        PatientIdentityRules.Validate(identity.DateOfBirth, identity.AgeYearsRecorded, today);
+        PatientIdentityRules.Validate(identity.DateOfBirth, identity.AgeYearsRecorded, today, ageMayBeMissing: legacyImport);
 
         var patient = new Patient
         {
@@ -59,6 +69,7 @@ internal sealed class PatientRegistration(
             CreatedAt = now,
             CreatedByUserId = actor.UserId,
             RegistrationKey = registrationKey,
+            LegacyImport = legacyImport,
         };
         db.Set<Patient>().Add(patient);
         db.Set<PatientContact>().Add(new PatientContact
@@ -78,7 +89,7 @@ internal sealed class PatientRegistration(
         // No name, phone or other contact value in the entry: the source and, for a Moderator registration, the assigned employee only.
         audit.Add(new AuditEvent("patients.registered", "patients.patients", patient.Id.ToString(), NewValue: responsibleSalesEmployeeId is { } responsible
             ? new { patientSource = source, responsibleSalesEmployeeId = responsible }
-            : new { patientSource = source }));
+            : legacyImport ? new { patientSource = source, legacyImport = true } : new { patientSource = source }));
 
         // Saved inside the caller's transaction (if any); the database assigns patient_code.
         await db.SaveChangesAsync(cancellationToken);
@@ -93,10 +104,13 @@ internal static class PatientIdentityRules
     public const int MinAge = 0;
     public const int MaxAge = 120;
 
-    /// <summary>DOB or recorded age (0..120); a DOB in the future is invalid. A DOB is never inferred from an age.</summary>
-    public static void Validate(DateOnly? dateOfBirth, int? ageYearsRecorded, DateOnly today)
+    /// <summary>
+    /// DOB or recorded age (0..120); a DOB in the future is invalid. A DOB is never inferred from an age. Only the legacy import
+    /// (<paramref name="ageMayBeMissing"/>, Owner decision 2026-11-29) may have neither.
+    /// </summary>
+    public static void Validate(DateOnly? dateOfBirth, int? ageYearsRecorded, DateOnly today, bool ageMayBeMissing = false)
     {
-        if (dateOfBirth is null && ageYearsRecorded is null)
+        if (dateOfBirth is null && ageYearsRecorded is null && !ageMayBeMissing)
         {
             throw AppException.Validation("dateOfBirth", FieldErrorCodes.Required);
         }

@@ -99,7 +99,7 @@ public sealed class ClinicApiFactory(TestDatabase database, int authRateLimit = 
         {
             setupManager ??= await ManagerClientAsync();
             var response = await call(setupManager);
-            if (response.StatusCode == HttpStatusCode.Unauthorized)
+            if (response.StatusCode == HttpStatusCode.Unauthorized || await SessionEndedAsync(response))
             {
                 setupManager.Dispose();
                 setupManager = await ManagerClientAsync();
@@ -112,6 +112,22 @@ public sealed class ClinicApiFactory(TestDatabase database, int authRateLimit = 
         {
             setupManagerLock.Release();
         }
+    }
+
+    /// <summary>
+    /// A kept session can end between tests (other tests move the shared clock past the idle timeout). An unsafe request of an ended
+    /// session is answered by the anti-forgery check before authorization — 400 csrf_invalid (the token was issued to the signed-in
+    /// identity), not 401 — so that answer also means "sign in again". Only the kept set-up session is retried; tests assert their own.
+    /// </summary>
+    private static async Task<bool> SessionEndedAsync(HttpResponseMessage response)
+    {
+        if (response.StatusCode != HttpStatusCode.BadRequest)
+        {
+            return false;
+        }
+
+        await response.Content.LoadIntoBufferAsync();
+        return (await response.Content.ReadAsStringAsync()).Contains("\"csrf_invalid\"", StringComparison.Ordinal);
     }
 
     /// <summary>The Sales employee (staff id) signed in through <paramref name="client"/>, in this host's database.</summary>

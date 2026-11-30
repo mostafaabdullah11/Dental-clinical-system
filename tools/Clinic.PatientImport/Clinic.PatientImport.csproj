@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Owner decision 2026-11-29 — the import of the clinic's old daily-sheet workbook. A local operator tool, never part of a container
+    image (the Dockerfiles copy src/ only). `analyse` reads the workbook on this machine and writes PRIVATE outputs outside any git
+    repository; `import` sends only the approved manifest to the real API as a Manager (legacy-import endpoint, idempotent).
+    No package dependency: the .xlsx is read with the base library (zip + XML).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Clinic.PatientImport</AssemblyName>
+    <RootNamespace>Clinic.PatientImport</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Clinic.IntegrationTests" />
+  </ItemGroup>
+</Project>

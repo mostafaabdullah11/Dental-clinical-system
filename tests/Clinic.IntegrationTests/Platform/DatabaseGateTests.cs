@@ -364,7 +364,8 @@ public sealed class DatabaseGateTests(ApiFixture fixture)
                 // Owner decisions 2026-11-21 (master workflows): one module per migration.
                 "Expenses_IdempotencyKey", "Patients_RegistrationKey", "Finance_ImplantCostParts", "Identity_LabExpenseSheetsPermission",
                 // Owner decisions 2026-11-27: Crown / Abutment / Screw (additive), Sales / Reception creates its own Leads.
-                "Finance_ImplantCrownAbutmentScrew", "Identity_SalesLeadCreation"],
+                "Finance_ImplantCrownAbutmentScrew", "Identity_SalesLeadCreation", "Patients_LegacyImportWithoutAge",
+                "Identity_PatientsLegacyImportPermission"],
             applied.Select(m => m[15..]));
     }
 }
