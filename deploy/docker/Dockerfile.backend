@@ -2,8 +2,10 @@
 # clinic-backend: ONE image for the api and the worker (DEPLOYMENT_ARCHITECTURE.md §1.2). Build context = repository root.
 #   api:    command ["api/Clinic.Api.dll"]       healthcheck ["dotnet", "api/Clinic.Api.dll", "--healthcheck"]
 #   worker: command ["worker/Clinic.Worker.dll"] healthcheck ["dotnet", "worker/Clinic.Worker.dll", "--healthcheck"]
-# Base images pinned by digest (rebuilt on a schedule by Dependabot). Runtime is the chiseled image: no shell, no package
-# manager, non-root user `app` (UID 1654). No secret is ever copied into the image; secrets arrive as /run/secrets files.
+# Base images pinned by digest (rebuilt on a schedule by Dependabot). Runtime is the chiseled-EXTRA image: no shell, no package
+# manager, non-root user `app` (UID 1654), but WITH ICU and tzdata. The plain chiseled image has neither (globalization-invariant,
+# no zoneinfo), so TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo") throws — that broke the dashboards, the Daily Sheet and
+# worker jobs J1-J3 in production (2026-11-30). No secret is ever copied into the image; secrets arrive as /run/secrets files.
 
 FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0@sha256:de4fe90a98845d75910b9769662465c84de1a934665c431279d1382b2bddc02b AS build
 WORKDIR /src
@@ -14,7 +16,7 @@ RUN dotnet restore src/Clinic.Api/Clinic.Api.csproj \
 RUN dotnet publish src/Clinic.Api/Clinic.Api.csproj -c Release -o /out/api --no-restore /p:UseAppHost=false \
  && dotnet publish src/Clinic.Worker/Clinic.Worker.csproj -c Release -o /out/worker --no-restore /p:UseAppHost=false
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled@sha256:c89a6a61f494f20a5ae302990e814627a8d91b332fd4a8e7c1707c2d4da9555d
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra@sha256:c8dd08a50d8ffd19bd8da72edee05a7ac15b486a5b1869cf46fdb370bf1fbc76
 WORKDIR /app
 COPY --from=build --chown=1654:1654 /out/api ./api
 COPY --from=build --chown=1654:1654 /out/worker ./worker

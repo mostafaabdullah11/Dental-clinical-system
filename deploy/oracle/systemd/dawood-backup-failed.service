@@ -1,0 +1,7 @@
+# Started by OnFailure= of dawood-oracle-backup.service: an error-priority journal entry and a marker file that
+# `dawood-ctl status` reports (the backup script itself also pings an optional heartbeat URL with /fail).
+[Unit]
+Description=DAWOOD backup failure marker
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'mkdir -p /var/lib/dawood && date -u +%%FT%%TZ > /var/lib/dawood/backup-FAILED && logger -p daemon.err -t dawood-backup "NIGHTLY BACKUP FAILED - see journalctl -u dawood-oracle-backup"'

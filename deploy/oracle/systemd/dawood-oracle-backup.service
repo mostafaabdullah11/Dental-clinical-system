@@ -1,0 +1,9 @@
+[Unit]
+Description=DAWOOD encrypted database and certificate backup to Oracle Object Storage
+Wants=network-online.target
+After=network-online.target docker.service
+OnFailure=dawood-backup-failed.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/dawood-oracle-backup
+TimeoutStartSec=3h

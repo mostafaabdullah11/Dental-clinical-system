@@ -1,0 +1,137 @@
+# Single-VM production stack on Oracle Cloud Always Free (Ampere A1, linux/arm64) — the deployment actually serving the clinic.
+# It reproduces the services that were first started by hand (2026-11-30) WITHOUT moving any data:
+#   * the PostgreSQL data volume, the Caddy certificate volumes and the two networks already exist and are declared `external`
+#     (Compose never creates, renames or deletes them; `docker compose down` leaves them alone);
+#   * container names are kept (dawood-postgres / dawood-db-net are used by /usr/local/sbin/dawood-oracle-backup).
+# Run ONLY through deploy/oracle/deploy-oracle.sh (it reads /opt/clinic/env/dawood.env for the image references and domain).
+# Secrets stay root-owned files in /opt/clinic/secrets with a read ACL for the one container UID that mounts each
+# (api / worker / migrator 1654, postgres 70). Only `web` publishes ports; the database network is `internal` (no egress, no ports).
+# Differences from docker-compose.prod.yml (frozen managed-PostgreSQL design): PostgreSQL runs here as a container, and there is
+# no `backup` service — the nightly encrypted off-site backup is the host's dawood-oracle-backup.timer (see docs/ORACLE_PRODUCTION.md).
+name: dawood
+
+x-hardening: &hardening
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+  pids_limit: 256
+  logging:
+    driver: json-file
+    options: { max-size: "50m", max-file: "5" }
+
+services:
+  postgres:
+    image: ${DAWOOD_POSTGRES_IMAGE:?set in /opt/clinic/env/dawood.env}
+    container_name: dawood-postgres
+    networks: [db]
+    environment:
+      # Only read when the data directory is EMPTY (first initialisation); the existing cluster keeps its own passwords.
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_admin_password
+    secrets: [postgres_admin_password]
+    volumes: ["pgdata:/var/lib/postgresql"]
+    shm_size: 128m
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -q -U postgres -d clinic"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+    logging:
+      driver: json-file
+      options: { max-size: "50m", max-file: "5" }
+    mem_limit: 3g
+    restart: unless-stopped
+
+  api:
+    <<: *hardening
+    image: ${DAWOOD_BACKEND_IMAGE:?set in /opt/clinic/env/dawood.env}
+    container_name: dawood-api
+    command: ["api/Clinic.Api.dll"]
+    networks: [app, db]
+    secrets: [app_db_conn, dp_cert, dp_cert_password]
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      CLINIC_APP_DB_CONNECTION_FILE: /run/secrets/app_db_conn
+      DataProtection__CertificatePath: /run/secrets/dp_cert
+      DataProtection__CertificatePasswordFile: /run/secrets/dp_cert_password
+      Security__TrustedProxyNetworks__0: ${DAWOOD_APP_SUBNET:-172.19.0.0/16}
+    tmpfs: ["/tmp:size=64m"]
+    depends_on: { postgres: { condition: service_healthy } }
+    healthcheck:
+      test: ["CMD", "dotnet", "api/Clinic.Api.dll", "--healthcheck"]
+      interval: 30s
+      timeout: 10s
+      retries: 4
+      start_period: 40s
+    mem_limit: 1g
+    restart: unless-stopped
+
+  worker:
+    <<: *hardening
+    image: ${DAWOOD_BACKEND_IMAGE:?set in /opt/clinic/env/dawood.env}
+    container_name: dawood-worker
+    command: ["worker/Clinic.Worker.dll"]
+    networks: [db]
+    secrets: [worker_db_conn]
+    environment:
+      DOTNET_ENVIRONMENT: Production
+      CLINIC_WORKER_DB_CONNECTION_FILE: /run/secrets/worker_db_conn
+      CLINIC_HEARTBEAT_FILE: /tmp/clinic-worker-heartbeat
+    tmpfs: ["/tmp:size=16m"]
+    depends_on: { postgres: { condition: service_healthy } }
+    healthcheck:
+      test: ["CMD", "dotnet", "worker/Clinic.Worker.dll", "--healthcheck"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 90s
+    mem_limit: 512m
+    restart: unless-stopped
+
+  web:
+    <<: *hardening
+    image: ${DAWOOD_WEB_IMAGE:?set in /opt/clinic/env/dawood.env}
+    container_name: dawood-web
+    cap_add: ["NET_BIND_SERVICE"]
+    ports: ["80:80", "443:443", "443:443/udp"]
+    networks: [app]
+    environment:
+      CLINIC_DOMAIN: ${DAWOOD_DOMAIN:?set in /opt/clinic/env/dawood.env}
+      CLINIC_ACME_EMAIL: ${DAWOOD_ACME_EMAIL:?set in /opt/clinic/env/dawood.env}
+      CLINIC_API_UPSTREAM: dawood-api:8080
+    volumes: ["caddy_data:/data", "caddy_config:/config"]
+    tmpfs: ["/tmp:size=16m"]
+    depends_on: { api: { condition: service_healthy } }
+    mem_limit: 256m
+    restart: unless-stopped
+
+  migrator:
+    <<: *hardening
+    image: ${DAWOOD_MIGRATOR_IMAGE:?set in /opt/clinic/env/dawood.env}
+    container_name: dawood-migrator
+    profiles: ["migrate"]
+    networks: [db]
+    secrets: [migrator_db_conn]
+    environment:
+      CLINIC_MIGRATOR_CONNECTION_FILE: /run/secrets/migrator_db_conn
+    tmpfs: ["/tmp:size=16m"]
+    depends_on: { postgres: { condition: service_healthy } }
+    restart: "no"
+
+networks:
+  app: { name: dawood-app-net, external: true }   # 172.19.0.0/16, the only network with a published port (web)
+  db:  { name: dawood-db-net,  external: true }   # internal: true — no route out, nothing published
+
+volumes:
+  pgdata:       { name: dawood-postgres-data,        external: true }
+  caddy_data:   { name: dawood-caddy-https-data,     external: true }   # ACME account + the live TLS certificate
+  caddy_config: { name: dawood-caddy-https-config,   external: true }
+
+secrets:
+  postgres_admin_password: { file: /opt/clinic/secrets/postgres_admin_password }
+  app_db_conn:             { file: /opt/clinic/secrets/app_db_conn }
+  dp_cert:                 { file: /opt/clinic/secrets/dp_cert.pfx }
+  dp_cert_password:        { file: /opt/clinic/secrets/dp_cert_password }
+  worker_db_conn:          { file: /opt/clinic/secrets/worker_db_conn }
+  migrator_db_conn:        { file: /opt/clinic/secrets/migrator_db_conn }

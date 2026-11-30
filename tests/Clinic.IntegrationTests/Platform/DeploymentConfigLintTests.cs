@@ -99,6 +99,15 @@ public sealed partial class DeploymentConfigLintTests
         }
     }
 
+    [Fact] // production 2026-11-30: the plain chiseled runtime has no ICU / tzdata → FindSystemTimeZoneById("Africa/Cairo") threw
+    public void Backend_runtime_image_ships_icu_and_tzdata()
+    {
+        var text = File.ReadAllText(Path.Combine(Root, "deploy", "docker", "Dockerfile.backend"));
+        var finalFrom = From().Matches(text).Last().Groups[1].Value;
+        Assert.StartsWith("mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra@sha256:", finalFrom);
+        Assert.DoesNotMatch(@"(?im)^ENV\s.*GLOBALIZATION_INVARIANT\s*=\s*(1|true)", text);
+    }
+
     [Fact] // §2.8: actions pinned by commit SHA, least-privilege token, no secrets reachable from pull requests
     public void Workflows_pin_actions_by_sha_and_use_least_privilege()
     {

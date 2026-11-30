@@ -1,0 +1,8 @@
+[Unit]
+Description=DAWOOD daily encrypted Oracle backup at 23:00 UTC
+[Timer]
+OnCalendar=*-*-* 23:00:00 UTC
+Persistent=true
+RandomizedDelaySec=0
+[Install]
+WantedBy=timers.target
