@@ -52,7 +52,7 @@ wait_healthy() {
 }
 
 smoke() {
-  "${DAWOOD_REPO}/deploy/scripts/smoke.sh" "https://$(env_get DAWOOD_DOMAIN)" || return 1
+  bash "${DAWOOD_REPO}/deploy/scripts/smoke.sh" "https://$(env_get DAWOOD_DOMAIN)" || return 1
   docker logs --since 10m dawood-worker 2>&1 | grep -q 'Clinic worker started with jobs J1-.*J2-.*J3-.*J4-.*J5-.*J7-' \
     || docker logs dawood-worker 2>&1 | grep -q 'Clinic worker started with jobs J1-.*J2-.*J3-.*J4-.*J5-.*J7-' \
     || { log "worker did not register every recurring job"; return 1; }
