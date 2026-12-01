@@ -32,3 +32,7 @@ deploy/local/.env
 *.pem
 playwright-report/
 test-results/
+
+# Python tooling
+__pycache__/
+*.pyc
