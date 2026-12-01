@@ -10,7 +10,7 @@ COPY src/ src/
 RUN dotnet restore src/Clinic.Migrator/Clinic.Migrator.csproj \
  && dotnet publish src/Clinic.Migrator/Clinic.Migrator.csproj -c Release -o /out --no-restore /p:UseAppHost=false
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled@sha256:c89a6a61f494f20a5ae302990e814627a8d91b332fd4a8e7c1707c2d4da9555d
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled@sha256:bcdfe6b8e923ad3d05f01dfa805ab97c99d742823ce030856002a6db38122712
 WORKDIR /app
 COPY --from=build --chown=1654:1654 /out ./
 ENV DOTNET_RUNNING_IN_CONTAINER=true TZ=UTC \
