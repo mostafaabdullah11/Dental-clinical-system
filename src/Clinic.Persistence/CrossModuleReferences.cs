@@ -159,6 +159,9 @@ internal static class CrossModuleReferences
         model.Entity<PatientCharge>().HasOne<Doctor>().WithMany().HasForeignKey(x => x.PerformingDoctorId).OnDelete(DeleteBehavior.NoAction);
         model.Entity<PatientCharge>().HasOne<User>().WithMany().HasForeignKey(x => x.DiscountSetByUserId).OnDelete(DeleteBehavior.NoAction);
         model.Entity<ChargeAdjustment>().HasOne<User>().WithMany().HasForeignKey(x => x.CreatedByUserId).OnDelete(DeleteBehavior.NoAction);
+        model.Entity<LegacyImportBatch>().HasOne<User>().WithMany().HasForeignKey(x => x.ImportedByUserId).OnDelete(DeleteBehavior.NoAction);
+        model.Entity<LegacyHistoryEntry>().HasOne<Patient>().WithMany().HasForeignKey(x => x.PatientId).OnDelete(DeleteBehavior.NoAction);
+        model.Entity<LegacyOpeningBalance>().HasOne<Patient>().WithMany().HasForeignKey(x => x.PatientId).OnDelete(DeleteBehavior.NoAction);
         model.Entity<Payment>().HasOne<Patient>().WithMany().HasForeignKey(x => x.PatientId).OnDelete(DeleteBehavior.NoAction);
         model.Entity<Payment>().HasOne<PaymentMethod>().WithMany().HasForeignKey(x => x.PaymentMethodCode).OnDelete(DeleteBehavior.NoAction);
         model.Entity<Payment>().HasOne<User>().WithMany().HasForeignKey(x => x.ReceivedByUserId).OnDelete(DeleteBehavior.NoAction);

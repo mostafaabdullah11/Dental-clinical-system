@@ -15,7 +15,7 @@
     "@fontsource/ibm-plex-sans-arabic": "5.2.8",
     "react": "19.2.0",
     "react-dom": "19.2.0",
-    "react-router-dom": "7.18.4"
+    "react-router-dom": "7.18.7"
   },
   "devDependencies": {
     "@types/react": "19.2.2",

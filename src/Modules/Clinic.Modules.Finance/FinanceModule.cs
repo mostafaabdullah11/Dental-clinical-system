@@ -107,6 +107,7 @@ public static class FinanceModule
         services.AddScoped<PaymentCommands>();
         services.AddScoped<CorrectionCommands>();
         services.AddScoped<FinanceViews>();
+        services.AddScoped<LegacyHistoryImport>();
         services.AddScoped<InstallmentPlanViews>();
         services.AddScoped<IOrthoChargeAdjustments, OrthoChargeAdjustments>();
         services.TryAddScoped<IOrthoChargeRegistry, NoOrthoCharges>();
@@ -118,12 +119,17 @@ public static class FinanceModule
         return services;
     }
 
-    public static void MapSalesEndpoints(RouteGroupBuilder sales) => SalesFinanceEndpoints.Map(sales);
+    public static void MapSalesEndpoints(RouteGroupBuilder sales)
+    {
+        SalesFinanceEndpoints.Map(sales);
+        LegacyHistoryEndpoints.MapSales(sales);
+    }
 
     public static void MapManagerEndpoints(RouteGroupBuilder manager)
     {
         ManagerFinanceEndpoints.Map(manager);
         InstallmentPlanEndpoints.MapManager(manager);
+        LegacyHistoryEndpoints.MapManager(manager);
     }
 
     public static void ConfigureModel(ModelBuilder model, bool task4 = true, bool installmentPlans = true)

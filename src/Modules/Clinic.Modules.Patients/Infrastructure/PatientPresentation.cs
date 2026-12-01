@@ -46,6 +46,13 @@ internal sealed class PatientDirectory(DbContext db, IClinicSettings settings, I
     public Task<bool> ExistsAsync(Guid patientId, CancellationToken cancellationToken) =>
         db.Set<Domain.Patient>().AnyAsync(p => p.Id == patientId, cancellationToken);
 
+    public async Task<IReadOnlySet<Guid>> LegacyImportedAsync(IEnumerable<Guid> patientIds, CancellationToken cancellationToken)
+    {
+        var ids = patientIds.Distinct().ToList();
+        return (await db.Set<Domain.Patient>().AsNoTracking().Where(p => ids.Contains(p.Id) && p.LegacyImport).Select(p => p.Id)
+            .ToListAsync(cancellationToken)).ToHashSet();
+    }
+
     public async Task<IReadOnlyDictionary<Guid, PatientRef>> FindManyAsync(IEnumerable<Guid> patientIds, CancellationToken cancellationToken)
     {
         var ids = patientIds.Distinct().ToList();

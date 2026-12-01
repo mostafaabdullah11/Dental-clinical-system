@@ -1,4 +1,4 @@
-using Clinic.IntegrationTests.Infrastructure;
+﻿using Clinic.IntegrationTests.Infrastructure;
 using Xunit;
 
 namespace Clinic.IntegrationTests.Platform;
@@ -59,6 +59,8 @@ public sealed class DatabaseGateTests(ApiFixture fixture)
             "scheduling.doctor_working_schedules", "scheduling.doctor_working_hours", "finance.installment_plan_revisions",
             // Owner decision 2026-11-14: the Doctor's open patient file (Daily Sheet presence)
             "clinical.doctor_workspace_presence",
+            // Owner decision O45 (2026-12-01): the cleaned history of the old daily sheet
+            "finance.legacy_import_batches", "finance.legacy_history_entries", "finance.legacy_opening_balances",
         }.Order(StringComparer.Ordinal), tables.Order(StringComparer.Ordinal));
 
         var everything = await fixture.Database.ColumnAsync(
@@ -221,6 +223,9 @@ public sealed class DatabaseGateTests(ApiFixture fixture)
             "staff.assistant_overtime_entries.recorded_by_user_id>identity.users",
             "staff.assistant_overtime_entries.voided_by_user_id>identity.users",
             "finance.patient_charges.patient_id>patients.patients",
+            // Owner decision O45 (2026-12-01): the old daily sheet history
+            "finance.legacy_history_entries.patient_id>patients.patients", "finance.legacy_opening_balances.patient_id>patients.patients",
+            "finance.legacy_import_batches.imported_by_user_id>identity.users",
             "finance.patient_charges.visit_id>clinical.visits",
             "finance.patient_charges.patient_id>clinical.visits",
             "finance.patient_charges.treatment_case_id>clinical.treatment_cases",
@@ -365,7 +370,9 @@ public sealed class DatabaseGateTests(ApiFixture fixture)
                 "Expenses_IdempotencyKey", "Patients_RegistrationKey", "Finance_ImplantCostParts", "Identity_LabExpenseSheetsPermission",
                 // Owner decisions 2026-11-27: Crown / Abutment / Screw (additive), Sales / Reception creates its own Leads.
                 "Finance_ImplantCrownAbutmentScrew", "Identity_SalesLeadCreation", "Patients_LegacyImportWithoutAge",
-                "Identity_PatientsLegacyImportPermission"],
+                "Identity_PatientsLegacyImportPermission",
+                // Owner decision O45 (2026-12-01): history of the old daily sheet.
+                "Finance_LegacyHistory", "Xref_LegacyHistoryForeignKeys", "Identity_LegacyHistoryImportPermission"],
             applied.Select(m => m[15..]));
     }
 }

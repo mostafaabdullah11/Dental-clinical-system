@@ -1,4 +1,4 @@
-using Clinic.Modules.Configuration.Contracts;
+﻿using Clinic.Modules.Configuration.Contracts;
 
 namespace Clinic.Modules.Reports.Infrastructure;
 
@@ -79,11 +79,12 @@ public sealed record AttendanceReportRow(
 internal sealed record FinanceFigures(
     decimal BilledCharges, decimal Adjustments, decimal Discounts, decimal DiscountCorrections, decimal Collected, decimal Consultation, decimal GeneralLab,
     decimal FixedLab, decimal ClinicShare, decimal DoctorRecognized, decimal PendingFixed, decimal PendingAll, decimal PatientCredit, decimal Outstanding,
-    decimal Refunds, decimal Reversals, decimal NotAccruedInactive)
+    decimal Refunds, decimal Reversals, decimal NotAccruedInactive, decimal LegacyCollected)
 {
     public decimal Billed => BilledCharges + Adjustments;
 
-    public decimal ClinicGross => ClinicShare + Consultation;
+    /// <summary>O45: money collected on old-sheet opening balances has no Doctor or Lab part, so all of it is clinic revenue.</summary>
+    public decimal ClinicGross => ClinicShare + Consultation + LegacyCollected;
 
     public decimal LabTotal => GeneralLab + FixedLab;
 }
@@ -121,9 +122,9 @@ internal sealed class ReportQueries(ReportDb db, IClinicSettings settings)
         var tz = await TimeZoneAsync(ct);
         var sql = $"""
             SELECT
-              (SELECT COALESCE(sum(final_price), 0) FROM finance.patient_charges WHERE {InRange("charged_at")}),
+              (SELECT COALESCE(sum(final_price), 0) FROM finance.patient_charges WHERE charge_kind <> 'LegacyBalance' AND {InRange("charged_at")}),
               (SELECT COALESCE(sum(amount_delta), 0) FROM finance.charge_adjustments WHERE {InRange("created_at")}),
-              (SELECT COALESCE(sum(discount_amount), 0) FROM finance.patient_charges WHERE {InRange("charged_at")}),
+              (SELECT COALESCE(sum(discount_amount), 0) FROM finance.patient_charges WHERE charge_kind <> 'LegacyBalance' AND {InRange("charged_at")}),
               (SELECT COALESCE(-sum(amount_delta), 0) FROM finance.charge_adjustments WHERE adjustment_kind = 'DiscountCorrection' AND {InRange("created_at")}),
               (SELECT COALESCE(sum(amount), 0) FROM finance.payment_allocations WHERE {InRange("allocated_at")}),
               (SELECT COALESCE(sum(a.amount), 0) FROM finance.payment_allocations a JOIN finance.patient_charges c ON c.id = a.charge_id
@@ -148,10 +149,12 @@ internal sealed class ReportQueries(ReportDb db, IClinicSettings settings)
               (SELECT COALESCE(sum(a.amount), 0) FROM finance.payment_allocations a
                  JOIN patients.patient_contacts pc ON pc.patient_id = a.patient_id
                  JOIN staff.sales_employees s ON s.id = pc.original_sales_employee_id
-                 WHERE pc.patient_source = 'Lead' AND s.deactivated_at IS NOT NULL AND a.allocated_at >= s.deactivated_at AND {InRange("a.allocated_at")})
+                 WHERE pc.patient_source = 'Lead' AND s.deactivated_at IS NOT NULL AND a.allocated_at >= s.deactivated_at AND {InRange("a.allocated_at")}),
+              (SELECT COALESCE(sum(a.amount), 0) FROM finance.payment_allocations a JOIN finance.patient_charges c ON c.id = a.charge_id
+                 WHERE c.charge_kind = 'LegacyBalance' AND {InRange("a.allocated_at")})
             """;
         return await db.SingleAsync(sql, r => new FinanceFigures(r.Money(0), r.Money(1), r.Money(2), r.Money(3), r.Money(4), r.Money(5), r.Money(6),
-            r.Money(7), r.Money(8), r.Money(9), r.Money(10), r.Money(11), r.Money(12), r.Money(13), r.Money(14), r.Money(15), r.Money(16)), ct, tz, from, to);
+            r.Money(7), r.Money(8), r.Money(9), r.Money(10), r.Money(11), r.Money(12), r.Money(13), r.Money(14), r.Money(15), r.Money(16), r.Money(17)), ct, tz, from, to);
     }
 
     public async Task<List<AmountByKey>> CashByMethodAsync(DateOnly from, DateOnly to, CancellationToken ct) =>

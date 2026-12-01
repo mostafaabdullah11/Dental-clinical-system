@@ -2397,6 +2397,35 @@
         }
       }
     },
+    "/api/manager/finance/legacy-history": {
+      "post": {
+        "tags": [
+          "LegacyHistoryEndpoints"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LegacyHistoryImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegacyHistoryImportResultDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/manager/orthodontic-cases/{id}/terms": {
       "put": {
         "tags": [
@@ -7451,6 +7480,171 @@
         },
         "additionalProperties": false
       },
+      "LegacyHistoryEntryInput": {
+        "required": [
+          "patientId",
+          "sourceSheet",
+          "sourceRow",
+          "occurredOn",
+          "rowType",
+          "procedureText",
+          "doctorLabel",
+          "salesLabel",
+          "examFee",
+          "cash",
+          "instapayCard",
+          "cost",
+          "remaining"
+        ],
+        "type": "object",
+        "properties": {
+          "patientId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceSheet": {
+            "type": "string"
+          },
+          "sourceRow": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "occurredOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "rowType": {
+            "type": "string"
+          },
+          "procedureText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "doctorLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "salesLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "examFee": {
+            "format": "double"
+          },
+          "cash": {
+            "format": "double"
+          },
+          "instapayCard": {
+            "format": "double"
+          },
+          "cost": {
+            "format": "double"
+          },
+          "remaining": {
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "LegacyHistoryImportRequest": {
+        "required": [
+          "sourceSha256",
+          "entries",
+          "openingBalances"
+        ],
+        "type": "object",
+        "properties": {
+          "sourceSha256": {
+            "type": "string"
+          },
+          "entries": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/LegacyHistoryEntryInput"
+            }
+          },
+          "openingBalances": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/LegacyOpeningBalanceInput"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "LegacyHistoryImportResultDto": {
+        "required": [
+          "batchId",
+          "replayed",
+          "entriesImported",
+          "entriesAlreadyPresent",
+          "openingBalancesImported",
+          "openingBalancesAlreadyPresent",
+          "openingBalanceTotal"
+        ],
+        "type": "object",
+        "properties": {
+          "batchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "replayed": {
+            "type": "boolean"
+          },
+          "entriesImported": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "entriesAlreadyPresent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "openingBalancesImported": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "openingBalancesAlreadyPresent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "openingBalanceTotal": {
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
       "LegacyImplantCostParts": {
         "required": [
           "implantFixture",
@@ -7470,6 +7664,36 @@
           },
           "total": {
             "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "LegacyOpeningBalanceInput": {
+        "required": [
+          "patientId",
+          "amount",
+          "asOf",
+          "basis",
+          "sourceRefs"
+        ],
+        "type": "object",
+        "properties": {
+          "patientId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "format": "double"
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date"
+          },
+          "basis": {
+            "type": "string"
+          },
+          "sourceRefs": {
+            "type": "string"
           }
         },
         "additionalProperties": false
@@ -7600,7 +7824,10 @@
             ]
           },
           "visitId": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "uuid"
           },
           "treatmentCaseId": {
@@ -10134,6 +10361,9 @@
     },
     {
       "name": "InstallmentPlanEndpoints"
+    },
+    {
+      "name": "LegacyHistoryEndpoints"
     },
     {
       "name": "ManagerOrthoEndpoints"

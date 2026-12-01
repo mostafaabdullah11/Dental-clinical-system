@@ -18,13 +18,15 @@ internal static class FinanceLedgerModel
         {
             e.ToTable("patient_charges", Schema, t =>
             {
-                t.HasCheckConstraint("ck_patient_charges_kind", "charge_kind IN ('Treatment', 'Consultation')");
+                t.HasCheckConstraint("ck_patient_charges_kind", "charge_kind IN ('Treatment', 'Consultation', 'LegacyBalance')");
                 t.HasCheckConstraint("ck_patient_charges_amounts", "original_price > 0 AND discount_amount >= 0 AND discount_amount <= original_price");
                 t.HasCheckConstraint("ck_patient_charges_kind_columns",
-                    "(charge_kind = 'Treatment' AND treatment_case_id IS NOT NULL AND case_work_item_id IS NOT NULL AND performing_doctor_id IS NOT NULL "
-                    + "AND doctor_percentage_snapshot IS NOT NULL AND lab_model IS NOT NULL) OR "
-                    + "(charge_kind = 'Consultation' AND treatment_case_id IS NULL AND case_work_item_id IS NULL AND performing_doctor_id IS NULL "
-                    + "AND doctor_percentage_snapshot IS NULL AND lab_model IS NULL)");
+                    "(charge_kind = 'Treatment' AND visit_id IS NOT NULL AND treatment_case_id IS NOT NULL AND case_work_item_id IS NOT NULL "
+                    + "AND performing_doctor_id IS NOT NULL AND doctor_percentage_snapshot IS NOT NULL AND lab_model IS NOT NULL) OR "
+                    + "(charge_kind = 'Consultation' AND visit_id IS NOT NULL AND treatment_case_id IS NULL AND case_work_item_id IS NULL "
+                    + "AND performing_doctor_id IS NULL AND doctor_percentage_snapshot IS NULL AND lab_model IS NULL) OR "
+                    + "(charge_kind = 'LegacyBalance' AND visit_id IS NULL AND treatment_case_id IS NULL AND case_work_item_id IS NULL "
+                    + "AND performing_doctor_id IS NULL AND doctor_percentage_snapshot IS NULL AND lab_model IS NULL AND discount_amount = 0)");
                 t.HasCheckConstraint("ck_patient_charges_percentage", "doctor_percentage_snapshot IS NULL OR doctor_percentage_snapshot BETWEEN 0 AND 100");
                 t.HasCheckConstraint("ck_patient_charges_lab_model", "lab_model IS NULL OR lab_model IN ('General', 'Fixed')");
                 t.HasCheckConstraint("ck_patient_charges_discount_setter",
@@ -216,6 +218,66 @@ internal static class FinanceLedgerModel
             e.HasIndex(x => x.EventId);
             e.HasIndex(x => x.PaymentAllocationId);
             e.HasIndex(x => x.CreatedAt);
+        });
+
+        // Owner decision O45 (2026-12-01): the cleaned history of the old daily sheet. Insert-only (grants + guard trigger in the migration SQL).
+        model.Entity<LegacyImportBatch>(e =>
+        {
+            e.ToTable("legacy_import_batches", Schema, t =>
+            {
+                t.HasCheckConstraint("ck_legacy_import_batches_counts", "entry_count >= 0 AND opening_balance_count >= 0 AND opening_balance_total >= 0");
+                t.HasCheckConstraint("ck_legacy_import_batches_sha", "source_sha256 ~ '^[0-9a-f]{64}$'");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.SourceSha256).HasMaxLength(64);
+            e.Property(x => x.OpeningBalanceTotal).HasPrecision(12, 2);
+            e.HasIndex(x => x.IdempotencyKey).IsUnique();
+        });
+
+        model.Entity<LegacyHistoryEntry>(e =>
+        {
+            e.ToTable("legacy_history_entries", Schema, t =>
+            {
+                t.HasCheckConstraint("ck_legacy_history_entries_row_type", "row_type IN ('Treatment', 'Payment', 'Examination', 'NoMoney')");
+                t.HasCheckConstraint("ck_legacy_history_entries_amounts",
+                    "(exam_fee IS NULL OR exam_fee >= 0) AND (cash IS NULL OR cash >= 0) AND (instapay_card IS NULL OR instapay_card >= 0) "
+                    + "AND (cost IS NULL OR cost >= 0) AND (remaining IS NULL OR remaining >= 0)");
+                t.HasCheckConstraint("ck_legacy_history_entries_source_row", "source_row > 0");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.SourceSheet).HasMaxLength(100);
+            e.Property(x => x.RowType).HasMaxLength(20);
+            e.Property(x => x.ProcedureText).HasMaxLength(500);
+            e.Property(x => x.DoctorLabel).HasMaxLength(100);
+            e.Property(x => x.SalesLabel).HasMaxLength(100);
+            foreach (var money in new[] { nameof(LegacyHistoryEntry.ExamFee), nameof(LegacyHistoryEntry.Cash), nameof(LegacyHistoryEntry.InstapayCard),
+                         nameof(LegacyHistoryEntry.Cost), nameof(LegacyHistoryEntry.Remaining) })
+            {
+                e.Property(money).HasPrecision(12, 2);
+            }
+
+            e.HasOne<LegacyImportBatch>().WithMany().HasForeignKey(x => x.BatchId).OnDelete(DeleteBehavior.NoAction);
+            e.HasIndex(x => new { x.SourceSheet, x.SourceRow }).IsUnique(); // a source row is imported once, whatever the batch
+            e.HasIndex(x => new { x.PatientId, x.OccurredOn });
+        });
+
+        model.Entity<LegacyOpeningBalance>(e =>
+        {
+            e.ToTable("legacy_opening_balances", Schema, t =>
+            {
+                t.HasCheckConstraint("ck_legacy_opening_balances_amount", "amount > 0");
+                t.HasCheckConstraint("ck_legacy_opening_balances_basis", "basis IN ('WrittenRemaining', 'ImpliedRemaining')");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Amount).HasPrecision(12, 2);
+            e.Property(x => x.Basis).HasMaxLength(20);
+            e.Property(x => x.SourceRefs).HasMaxLength(2000);
+            e.HasOne<LegacyImportBatch>().WithMany().HasForeignKey(x => x.BatchId).OnDelete(DeleteBehavior.NoAction);
+            // The charge must be this patient's LegacyBalance charge: composite FKs on (id, patient_id) and (id, charge_kind).
+            e.HasOne<PatientCharge>().WithMany().HasForeignKey(x => new { x.ChargeId, x.PatientId }).HasPrincipalKey(c => new { c.Id, c.PatientId })
+                .OnDelete(DeleteBehavior.NoAction).HasConstraintName("fk_legacy_opening_balances_charges_charge_patient");
+            e.HasIndex(x => x.PatientId).IsUnique(); // one opening balance per patient, ever
+            e.HasIndex(x => x.ChargeId).IsUnique();
         });
     }
 }

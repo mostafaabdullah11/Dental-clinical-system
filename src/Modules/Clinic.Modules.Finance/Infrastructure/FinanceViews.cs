@@ -39,7 +39,12 @@ internal sealed class FinanceViews(DbContext db, FinanceLedger ledger, IClinical
         foreach (var c in charges)
         {
             var b = balances[c.Id];
-            var name = c.ChargeKind == ChargeKinds.Consultation ? "كشف" : names.GetValueOrDefault(c.TreatmentCaseId!.Value) ?? string.Empty;
+            var name = c.ChargeKind switch
+            {
+                ChargeKinds.Consultation => "كشف",
+                ChargeKinds.LegacyBalance => "رصيد سابق (الشيت القديم)",
+                _ => names.GetValueOrDefault(c.TreatmentCaseId!.Value) ?? string.Empty,
+            };
             var doctor = c.PerformingDoctorId is { } d ? new FinanceDoctorRef(d, doctors.GetValueOrDefault(d) ?? string.Empty) : null;
             var share = shares.GetValueOrDefault(c.Id);
             result.Add(new ChargeView(c, name, doctor, b.Billed - c.FinalPrice, b.Billed, b.Collected, b.Outstanding, await ortho.IsOrthoChargeAsync(c.Id, ct),

@@ -95,6 +95,9 @@ public interface IPatientDirectory
     Task<IReadOnlyDictionary<Guid, PatientClinicalRef>> FindClinicalManyAsync(IEnumerable<Guid> patientIds, CancellationToken cancellationToken);
 
     Task<bool> ExistsAsync(Guid patientId, CancellationToken cancellationToken);
+
+    /// <summary>The subset of <paramref name="patientIds"/> registered by the Manager's legacy import of the old daily sheet (O44).</summary>
+    Task<IReadOnlySet<Guid>> LegacyImportedAsync(IEnumerable<Guid> patientIds, CancellationToken cancellationToken);
 }
 
 public sealed record PatientClinicalRef(Guid Id, string PatientCode, string FullName, AgeDisplay AgeDisplay);

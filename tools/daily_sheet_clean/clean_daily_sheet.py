@@ -359,6 +359,7 @@ def build(workbook: str, import_dir: str, year: int):
                 **{f'{f}_original': '' if raw.get(f) is None else str(raw.get(f)) for f in ('exam', 'cash', 'insta', 'remaining', 'cost')},
                 **{f: m[f] for f in ('exam', 'cash', 'insta', 'remaining', 'cost')},
                 'row_type': row_type, 'row_check': check, 'issues': ' | '.join(issues),
+                'classification': 'موثق تلقائيًا' if not issues else 'يحتاج مراجعة',
             }
             visits.append(vis)
             if issues:
@@ -383,12 +384,25 @@ def build(workbook: str, import_dir: str, year: int):
         if None not in (t.get('income'), t.get('insta'), t.get('expenses'), t.get('net')) and \
                 t['income'] - t['insta'] - t['expenses'] != t['net']:
             status.append('netcash ≠ grosscash − المصروفات')
+        # Likely cause of a mismatch (a diagnosis for the reviewer — the figures themselves are never changed).
+        day_visits = [x for x in visits if x['source_sheet'] == s['name']]
+        text_cells = sum(1 for x in day_visits if 'نص في عمود المبلغ' in x['issues'])
+        exp_missing = sum(1 for e in expense_rows if e['source_sheet'] == s['name'] and e['issue'])
+        income_diff = None if t.get('income') is None else t['income'] - row_income
+        expense_diff = None if t.get('expenses') is None else t['expenses'] - exp_sum
+        causes = []
+        if income_diff:
+            causes.append(f'{text_cells} خلية مبلغ مكتوبة كنص في هذا اليوم' if text_cells else 'فرق في الدخل دون خلية نصية: إجمالي مكتوب يدويًا أو صف ناقص')
+        if expense_diff:
+            causes.append(f'{exp_missing} بند مصروف بلا مبلغ رقمي' if exp_missing else 'فرق في المصروفات دون بند ناقص: إجمالي مكتوب يدويًا')
+        if 'netcash ≠ grosscash − المصروفات' in status:
+            causes.append('خطأ حسابي في خانة netcash نفسها')
         day_rows.append({'sheet_order': s['index'] + 1, 'source_sheet': s['name'], 'date': d.isoformat() if d else '',
                          'date_method': method, 'date_confidence': conf, 'date_note': note, 'rows': len(s['rows']),
                          'rows_exam': sums['exam'], 'rows_cash': sums['cash'], 'rows_insta': sums['insta'], 'rows_income': row_income,
-                         'sheet_total_income': t.get('income'), 'income_difference': None if t.get('income') is None else t['income'] - row_income,
-                         'sheet_insta': t.get('insta'), 'expense_items': exp_sum, 'sheet_expenses': t.get('expenses'),
-                         'sheet_netcash': t.get('net'), 'status': ' | '.join(status) or 'متطابق'})
+                         'sheet_total_income': t.get('income'), 'income_difference': income_diff,
+                         'sheet_insta': t.get('insta'), 'expense_items': exp_sum, 'sheet_expenses': t.get('expenses'), 'expense_difference': expense_diff,
+                         'sheet_netcash': t.get('net'), 'status': ' | '.join(status) or 'متطابق', 'likely_cause': ' | '.join(causes)})
 
     # ------------------------------------------------------------------ per-patient opening balances (imported patients only)
     by_patient = collections.defaultdict(list)
@@ -489,6 +503,29 @@ def mapping(visits, original: str, key: str, extra=None):
     return rows
 
 
+def staff_mapping(visits, original: str, key: str, role: str):
+    """One row per normalised label (obvious spelling variants of the SAME label already merged by person_key). Labels that merely look
+    alike are only flagged («ربما نفس الشخص») — never merged — and no label is matched to an account: identities are the Owner's."""
+    import difflib
+    groups = collections.defaultdict(lambda: {'variants': collections.Counter(), 'dates': []})
+    for v in visits:
+        if v[original].strip():
+            g = groups[v[key]]
+            g['variants'][v[original].strip()] += 1
+            if v['date']:
+                g['dates'].append(v['date'])
+    keys = sorted(groups, key=lambda k: -sum(groups[k]['variants'].values()))
+    rows = []
+    for k in keys:
+        g = groups[k]
+        similar = [o for o in keys if o != k and difflib.SequenceMatcher(None, k, o).ratio() >= 0.8]
+        rows.append({'normalised_label': k, 'rows': sum(g['variants'].values()), 'first_date': min(g['dates'], default=''),
+                     'last_date': max(g['dates'], default=''), 'spellings (count)': ' ؛ '.join(f'{t} ({n})' for t, n in g['variants'].most_common()),
+                     'ربما نفس الشخص (للتأكيد فقط)': ' ؛ '.join(similar), 'role': role,
+                     'Owner: الاسم الكامل المؤكد': '', 'Owner: اسم المستخدم': '', 'Owner: نفس شخص آخر؟ (اكتب التسمية)': '', 'Owner: ليس موظفًا / تجاهل': ''})
+    return rows
+
+
 def inside_git_repo(path: str) -> bool:
     try:
         return subprocess.run(['git', '-C', path, 'rev-parse', '--is-inside-work-tree'], capture_output=True, text=True).stdout.strip() == 'true'
@@ -537,7 +574,12 @@ def main():
         f'  collected per rows (cash+insta+exam) {money_total(v, "cash") + money_total(v, "insta") + money_total(v, "exam")}'
         f'   vs sum of the sheets\' own «total income» {money_total(days, "sheet_total_income")}',
         f'  expense items {money_total(r["expenses"], "amount")}   vs sheets\' «مجموع المصروفات» {money_total(days, "sheet_expenses")}',
-        f'  days whose own totals match their rows: {st[True]} of {len(days)}',
+        f'  days whose own totals match their rows: {st[True]} of {len(days)}; mismatched-day likely causes: ' + ', '.join(
+            f'{k} {n}' for k, n in collections.Counter(re.sub(r'^\d+ ', 'N ', c) for d in days for c in d['likely_cause'].split(' | ') if c).most_common()),
+        f'  rows verified automatically {sum(1 for x in v if x["classification"] == "موثق تلقائيًا")}, needing review '
+        f'{sum(1 for x in v if x["classification"] != "موثق تلقائيًا")}',
+        f'  staff labels: {len({x["doctor_key"] for x in v if x["doctor_key"]})} doctor, {len({x["sales_key"] for x in v if x["sales_key"]})} sales '
+        f'(after merging spelling variants; none matched to an account — see staff-mapping.xlsx)',
         '',
         f'patients with history {len(bal)}: ' + ', '.join(f'{k} {n}' for k, n in bstat.most_common()),
         f'  opening balances where both methods agree: written remaining {sum_by("رصيد مؤكد (الباقي مكتوب ومتطابق)")} EGP '
@@ -569,7 +611,20 @@ def main():
     write_sheet(wb, 'Review', r['review'])
     write_sheet(wb, 'ReviewDays', [d for d in days if d['status'] != 'متطابق' or not d['date']])
     write_sheet(wb, 'ReviewBalances', [b for b in bal if b['status'] == 'يحتاج مراجعة'])
+    write_sheet(wb, 'Verified', [x for x in v if x['classification'] == 'موثق تلقائيًا'])
     cleaned = os.path.join(out_dir, 'daily-sheet-cleaned.xlsx'); wb.save(cleaned)
+
+    wb3 = openpyxl.Workbook(); wb3.remove(wb3.active)
+    ws3 = wb3.create_sheet('تعليمات'); ws3.sheet_view.rightToLeft = True
+    for line in ['ربط تسميات الأطباء والسيلز في الشيت القديم بالموظفين الحقيقيين — يملؤه المالك.',
+                 'الإنتاج لا يحتوي حاليًا على أي طبيب أو موظف مبيعات، لذلك لم يُربط أي اسم تلقائيًا بحساب.',
+                 'التسميات المتطابقة بعد توحيد الكتابة (د. / دكتور / المسافات / الهمزات) مدمجة بالفعل في صف واحد.',
+                 'عمود «ربما نفس الشخص» تنبيه فقط ولا يدمج شيئًا. لا تُنشأ أي حسابات أو عمولات من هذا الملف دون تأكيد المالك.']:
+        ws3.append([line])
+    ws3.column_dimensions['A'].width = 120
+    write_sheet(wb3, 'Doctors', staff_mapping(v, 'doctor_original', 'doctor_key', 'DOCTOR'))
+    write_sheet(wb3, 'Sales', staff_mapping(v, 'sales_original', 'sales_key', 'SALES_RECEPTION'))
+    wb3.save(os.path.join(out_dir, 'staff-mapping.xlsx'))
 
     wb2 = openpyxl.Workbook(); wb2.remove(wb2.active)
     write_sheet(wb2, 'صفوف للمراجعة', r['review'])

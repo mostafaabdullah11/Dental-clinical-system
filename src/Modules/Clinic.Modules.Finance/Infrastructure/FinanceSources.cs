@@ -32,15 +32,20 @@ internal sealed class PayrollLedgerSource(DbContext db) : IPayrollLedgerSource
     }
 
     public async Task<IReadOnlyList<AllocationForCommission>> AllocationsAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken) =>
-        await ForCommissionAsync(await db.Set<PaymentAllocation>().AsNoTracking().Where(a => a.AllocatedAt >= from && a.AllocatedAt < to)
+        await ForCommissionAsync(await Commissionable().Where(a => a.AllocatedAt >= from && a.AllocatedAt < to)
             .OrderBy(a => a.AllocationSeq).ToListAsync(cancellationToken), cancellationToken);
 
     public async Task<IReadOnlyList<AllocationForCommission>> AllocationsBeforeAsync(IReadOnlyCollection<Guid> patientIds, DateTimeOffset before,
         CancellationToken cancellationToken) =>
         patientIds.Count == 0
             ? []
-            : await ForCommissionAsync(await db.Set<PaymentAllocation>().AsNoTracking().Where(a => patientIds.Contains(a.PatientId) && a.AllocatedAt < before)
+            : await ForCommissionAsync(await Commissionable().Where(a => patientIds.Contains(a.PatientId) && a.AllocatedAt < before)
                 .OrderBy(a => a.AllocationSeq).ToListAsync(cancellationToken), cancellationToken);
+
+    /// <summary>O45: money collected on an old-sheet opening balance (LegacyBalance) never earns Sales commission, whoever the patient's Sales is.</summary>
+    private IQueryable<PaymentAllocation> Commissionable() =>
+        db.Set<PaymentAllocation>().AsNoTracking()
+            .Where(a => !db.Set<PatientCharge>().Any(c => c.Id == a.ChargeId && c.ChargeKind == ChargeKinds.LegacyBalance));
 
     private async Task<IReadOnlyList<AllocationForCommission>> ForCommissionAsync(List<PaymentAllocation> rows, CancellationToken cancellationToken)
     {

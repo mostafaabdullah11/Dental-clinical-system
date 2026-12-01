@@ -16,10 +16,10 @@ export interface NamedRef {
 
 export interface SalesCharge {
   id: string;
-  kind: 'Treatment' | 'Consultation';
+  kind: 'Treatment' | 'Consultation' | 'LegacyBalance';
   procedureName: string;
   treatingDoctor: NamedRef | null;
-  visitId: string;
+  visitId: string | null;
   chargedAt: string;
   originalPrice: string;
   discount: string;
@@ -164,13 +164,13 @@ export const creditKindLabels: Record<string, string> = {
 
 export interface ManagerCharge {
   id: string;
-  kind: 'Treatment' | 'Consultation';
+  kind: 'Treatment' | 'Consultation' | 'LegacyBalance';
   patient: PatientRef;
   procedureName: string;
   performingDoctor: NamedRef | null;
   doctorPercentageSnapshot: string | null;
   labModel: 'General' | 'Fixed' | null;
-  visitId: string;
+  visitId: string | null;
   treatmentCaseId: string | null;
   chargedAt: string;
   originalPrice: string;
@@ -539,3 +539,33 @@ export function moneyCompare(a: string, b: string): number {
 }
 
 export const isPositive = (value: string) => moneyCompare(value, '0.00') > 0;
+
+// ---------- Old daily-sheet history (Owner decision O45, 2026-12-01): read-only rows + the verified opening balance ----------
+
+export interface LegacyHistoryEntry {
+  occurredOn: string;
+  rowType: 'Treatment' | 'Payment' | 'Examination' | 'NoMoney';
+  procedureText: string | null;
+  doctorLabel: string | null;
+  salesLabel: string | null;
+  examFee: string | null;
+  cash: string | null;
+  instapayCard: string | null;
+  cost: string | null;
+  remaining: string | null;
+  sourceSheet: string;
+  sourceRow: number;
+}
+
+export interface PatientLegacyHistory {
+  patientId: string;
+  openingBalance: { chargeId: string; amount: string; asOf: string; basis: 'WrittenRemaining' | 'ImpliedRemaining' } | null;
+  entries: LegacyHistoryEntry[];
+}
+
+export const legacyRowTypeLabels: Record<LegacyHistoryEntry['rowType'], string> = {
+  Treatment: 'علاج',
+  Payment: 'دفعة على رصيد سابق',
+  Examination: 'كشف',
+  NoMoney: 'بدون مبالغ',
+};

@@ -110,6 +110,12 @@ public static class PermissionKeys
     public const string FinanceLabPercentageConfigure = "Finance.LabPercentage.Configure";
     public const string FinanceFixedLabRevise = "Finance.FixedLab.Revise";
     public const string FinanceManagementRead = "Finance.Management.Read";
+
+    /// <summary>
+    /// Owner decision O45 (2026-12-01): the Manager imports the cleaned history of the old daily sheet — read-only history rows and the
+    /// verified opening balances (LegacyBalance charges, no Doctor share, no commission). MANAGER only; it writes patient finance data.
+    /// </summary>
+    public const string FinanceLegacyHistoryImport = "Finance.LegacyHistory.Import";
     public const string OrthodonticsTermsEdit = "Orthodontics.Terms.Edit";
     public const string OrthodonticsInstallmentsEdit = "Orthodontics.Installments.Edit";
     public const string OrthodonticsInstallmentsApplyPayment = "Orthodontics.Installments.ApplyPayment";
@@ -164,6 +170,7 @@ public static class PermissionKeys
         "Patients.Timeline.Operational",
         "Patients.Register",
         "Patients.LegacyImport",
+        "Finance.LegacyHistory.Import",
         "Crm.Leads.Manage",
         "Crm.Leads.Create",
         "Crm.Leads.ViewAll",

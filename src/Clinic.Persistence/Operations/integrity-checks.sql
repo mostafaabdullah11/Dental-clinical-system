@@ -79,4 +79,18 @@ LEFT JOIN clinical.case_work_items w ON w.id = e.case_work_item_id
 LEFT JOIN clinical.visits v ON v.id = e.consultation_visit_id
 WHERE e.amount > COALESCE(w.entered_price, v.consultation_fee, 0)
 UNION ALL
-SELECT 'charge_discount_exceeds_price', count(*) FROM finance.patient_charges WHERE discount_amount > original_price;
+SELECT 'charge_discount_exceeds_price', count(*) FROM finance.patient_charges WHERE discount_amount > original_price
+UNION ALL
+-- O45: an old-sheet opening balance is exactly one LegacyBalance charge with its legacy_opening_balances record, same amount.
+SELECT 'legacy_balance_record_mismatch', count(*)
+FROM finance.patient_charges c
+LEFT JOIN finance.legacy_opening_balances b ON b.charge_id = c.id
+WHERE c.charge_kind = 'LegacyBalance' AND (b.id IS NULL OR b.amount <> c.original_price OR b.patient_id <> c.patient_id)
+UNION ALL
+-- O45: money on an opening balance never creates a Doctor entitlement / earning or a Lab / Clinic distribution row.
+SELECT 'legacy_balance_distributed', count(*)
+FROM finance.payment_allocations a JOIN finance.patient_charges c ON c.id = a.charge_id
+WHERE c.charge_kind = 'LegacyBalance'
+  AND (EXISTS (SELECT 1 FROM finance.doctor_entitlements e WHERE e.payment_allocation_id = a.id)
+    OR EXISTS (SELECT 1 FROM finance.doctor_earnings er WHERE er.payment_allocation_id = a.id)
+    OR EXISTS (SELECT 1 FROM finance.revenue_distributions d WHERE d.payment_allocation_id = a.id));

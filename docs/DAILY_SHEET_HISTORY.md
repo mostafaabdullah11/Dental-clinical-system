@@ -42,13 +42,36 @@ the workbook is opened read-only and never written. Output is deterministic (sam
 
 Every output row carries `source_sheet` + `source_row` and the original cell text (`*_original`).
 
-## What is still needed before anything financial reaches production
+## Owner decision O45 (2026-12-01) — the migration mechanism
 
-1. **Owner review** of `daily-sheet-review.xlsx` (rows, days and balances that the rules could not settle) and of the Doctor /
-   Sales / Procedure mappings.
-2. **A design decision (baseline revision)**: the frozen Finance design has no way to record a historical charge or an opening
-   balance without a Visit (a Charge is established only at Visit Finalization), and replaying payments would create Sales commission
-   and Doctor Share. Options to decide between include: opening balances only, recorded through a new, audited «legacy opening
-   balance» mechanism with no commission / Doctor Share; or history kept read-only outside the ledger. Not chosen here (CLAUDE.md §3).
-3. Then: implement that mechanism with tests, rehearse on a staging copy of production, reconcile totals against
-   `clean-summary.txt`, and import only after the Owner's explicit approval of the result.
+The Owner asked for the history to be migrated rather than archived, without new Sales commission or Doctor share:
+
+| Data | Where it goes | Effect |
+|---|---|---|
+| Eligible history rows (dated high / medium, linked to an imported patient, every money cell a number, row arithmetic clean) | `finance.legacy_history_entries` — as written, with `source_sheet` + `source_row` | Read-only history on the patient's finance page (Sales / Reception and Manager; never Doctor). Never a charge, payment, allocation, commission, Doctor share or Daily Sheet figure. |
+| Opening balances where both methods agree | one `LegacyBalance` charge per patient + `finance.legacy_opening_balances` (amount, as-of date, basis, source rows) | A normal outstanding charge, collected through the ordinary payment flow. No Visit, no Doctor, no case → the Distribution Engine creates nothing (non-Treatment); `PayrollLedgerSource` excludes it from commission. Excluded from «billed» in reports and dashboards; its collections are clinic revenue (report line `legacyBalanceCollected`). |
+| Everything else (review patients, unclear money, mismatched rows, the 274 uncertain balances) | stays in the private review workbooks | Nothing. |
+
+Guards: insert-only (grants + `BEFORE UPDATE OR DELETE` triggers), a LegacyBalance charge cannot exist without its record (deferred trigger) or carry a Visit / Doctor / discount (CHECK), a source row or a patient's balance can be imported once (unique indexes; identical repeats are skipped, different values are refused with 409), only O44 legacy patients are accepted, Manager-only key `Finance.LegacyHistory.Import`, Idempotency-Key per batch, audit row per batch with counts only. Two new invariants in `integrity-checks.sql` (`legacy_balance_record_mismatch`, `legacy_balance_distributed`). Migrations: `Finance_LegacyHistory`, `Xref_LegacyHistoryForeignKeys`, `Identity_LegacyHistoryImportPermission`. Tests: `LegacyHistoryTests`.
+
+Tools: `legacy_migration.py preview|emit` (WSL, `python -I`) builds the preview workbook and deterministic batches from the TARGET's patient-import result; `send-batches.ps1` (Windows) posts them as the Manager (`-TrustLocalhostCertificate` only for a local staging API).
+
+### Staging rehearsal (2026-12-01, `clinic_staging_o45` = copy of the rehearsal database, 2,520 patients)
+
+Migrations applied as `clinic_migrator` (64 → 67). Import: 3,941 history rows + 180 opening balances (326,265 EGP: 98 written = 271,550; 82 implied = 54,715), 5 batches, 0 failures; database totals identical to the preview (every money column); a full re-run replayed all 5 batches and wrote nothing; 0 payments, 0 Doctor entitlements / earnings / distributions; 13/13 integrity checks 0. Synthetic patient + synthetic 1,000 EGP balance, 400 EGP cash collected: outstanding 600, dashboard «billed today» unchanged (0), «collected today» 400, report line legacyBalanceCollected 400 = clinic gross 400, 0 Doctor rows, 0 commission items, integrity 0.
+
+## Production procedure (needs the Owner's explicit approval — not done)
+
+1. Fresh off-site backup (`sudo systemctl start dawood-oracle-backup`).
+2. Build the backend and migrator images of the release commit on the server (`dawood-ctl build backend`, `dawood-ctl build migrator`), `dawood-ctl migrate` (64 → 67), `dawood-ctl up` (smoke).
+3. `legacy_migration.py emit … --result import-result-20261201T071118Z.json --balances confirmed|confirmed+implied` (production ids), then
+   `send-batches.ps1 -Api https://158-101-232-116.sslip.io -User manager -PasswordFile "D:\clinic data\secure\manager-password.txt" -BatchDir …`.
+4. Reconcile with the same SQL as staging (rows / money / balances = preview; payments 0; integrity 0); run the sender again (all replayed).
+5. Backup again.
+
+## Still open after the import
+
+1. **Owner review** of `daily-sheet-review.xlsx` (954 rows, 26 days with a diagnosed likely cause, 274 balances with both
+   methods' figures) — corrections are entered later as ordinary records; nothing in the review set is imported automatically.
+2. **Staff mapping** (`staff-mapping.xlsx`): 19 Doctor and 47 Sales labels after merging spelling variants; production has no Doctor
+   or Sales accounts yet, so nothing was matched. The Manager creates the real accounts in the application after confirming names.

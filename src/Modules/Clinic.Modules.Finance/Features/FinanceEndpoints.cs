@@ -137,7 +137,7 @@ internal sealed class ReviseFixedLabRequestValidator : AbstractValidator<ReviseF
 public sealed record FinancePatientContactRef(Guid Id, string PatientCode, string FullName, string? Phone);
 
 public sealed record SalesChargeDto(
-    Guid Id, string Kind, string ProcedureName, FinanceDoctorRef? TreatingDoctor, Guid VisitId, DateTimeOffset ChargedAt, decimal OriginalPrice, decimal Discount,
+    Guid Id, string Kind, string ProcedureName, FinanceDoctorRef? TreatingDoctor, Guid? VisitId, DateTimeOffset ChargedAt, decimal OriginalPrice, decimal Discount,
     decimal Adjustments, decimal Billed, decimal Collected, decimal Outstanding, bool IsOrtho, Guid? TreatmentCaseId);
 
 public sealed record CreditEntryDto(Guid Id, string Kind, decimal Amount, DateTimeOffset CreatedAt);
@@ -172,7 +172,7 @@ public sealed record OutstandingBalancesDto(OutstandingSectionDto Orthodontics, 
 
 public sealed record ManagerChargeDto(
     Guid Id, string Kind, FinancePatientRef Patient, string ProcedureName, FinanceDoctorRef? PerformingDoctor, decimal? DoctorPercentageSnapshot, string? LabModel,
-    Guid VisitId, Guid? TreatmentCaseId, DateTimeOffset ChargedAt, decimal OriginalPrice, decimal Discount, string? DiscountSetByRole, decimal Adjustments,
+    Guid? VisitId, Guid? TreatmentCaseId, DateTimeOffset ChargedAt, decimal OriginalPrice, decimal Discount, string? DiscountSetByRole, decimal Adjustments,
     decimal Billed, decimal Collected, decimal Outstanding, bool IsOrtho, decimal DoctorEntitled, decimal DoctorRecognized, decimal PendingEntitlement,
     decimal Lab, decimal ClinicShare);
 

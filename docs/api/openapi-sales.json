@@ -1702,6 +1702,36 @@
         }
       }
     },
+    "/api/sales/patients/{id}/legacy-history": {
+      "get": {
+        "tags": [
+          "LegacyHistoryEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatientLegacyHistoryDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sales/orthodontic-cases": {
       "get": {
         "tags": [
@@ -4394,6 +4424,103 @@
         },
         "additionalProperties": false
       },
+      "LegacyHistoryEntryDto": {
+        "required": [
+          "occurredOn",
+          "rowType",
+          "procedureText",
+          "doctorLabel",
+          "salesLabel",
+          "examFee",
+          "cash",
+          "instapayCard",
+          "cost",
+          "remaining",
+          "sourceSheet",
+          "sourceRow"
+        ],
+        "type": "object",
+        "properties": {
+          "occurredOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "rowType": {
+            "type": "string"
+          },
+          "procedureText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "doctorLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "salesLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "examFee": {
+            "format": "double"
+          },
+          "cash": {
+            "format": "double"
+          },
+          "instapayCard": {
+            "format": "double"
+          },
+          "cost": {
+            "format": "double"
+          },
+          "remaining": {
+            "format": "double"
+          },
+          "sourceSheet": {
+            "type": "string"
+          },
+          "sourceRow": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "LegacyOpeningBalanceDto": {
+        "required": [
+          "chargeId",
+          "amount",
+          "asOf",
+          "basis"
+        ],
+        "type": "object",
+        "properties": {
+          "chargeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "format": "double"
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date"
+          },
+          "basis": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "MarkFeedbackSentRequest": {
         "required": [
           "channel"
@@ -4975,6 +5102,37 @@
               "null",
               "string"
             ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "PatientLegacyHistoryDto": {
+        "required": [
+          "patientId",
+          "openingBalance",
+          "entries"
+        ],
+        "type": "object",
+        "properties": {
+          "patientId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "openingBalance": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LegacyOpeningBalanceDto"
+              }
+            ]
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyHistoryEntryDto"
+            }
           }
         },
         "additionalProperties": false
@@ -5994,7 +6152,10 @@
             ]
           },
           "visitId": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "uuid"
           },
           "chargedAt": {
@@ -6914,6 +7075,9 @@
     },
     {
       "name": "SalesFinanceEndpoints"
+    },
+    {
+      "name": "LegacyHistoryEndpoints"
     },
     {
       "name": "SalesOrthoEndpoints"

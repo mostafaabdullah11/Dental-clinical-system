@@ -21,6 +21,7 @@ import { formatMoney, isDecimalText, toTwoDecimals } from '../lib/decimal';
 import { formatClinicDateTime, formatFullDate } from '../lib/time';
 import { useLoad } from '../lib/useLoad';
 import { ErrorBanner, Field } from './Form';
+import { LegacyHistoryPanel } from './finance/LegacyHistoryPanel';
 
 const money = (value: string) => (isDecimalText(value) ? toTwoDecimals(value) : value);
 
@@ -226,6 +227,7 @@ export function PatientFinance({ patientId }: { patientId: string }) {
           ))}
         </tbody>
       </table>
+      <LegacyHistoryPanel patientId={patientId} />
     </div>
   );
 }

@@ -153,6 +153,7 @@ internal sealed class FinancialReports(ReportQueries queries, IOrthoReceivables 
             new("generalLab", "المعمل (نظام عام)", f.GeneralLab),
             new("fixedLab", "تمويل المعمل الثابت", f.FixedLab),
             new("clinicTreatmentShare", "حصة العيادة من العلاج", f.ClinicShare),
+            new("legacyBalanceCollected", "تحصيل أرصدة الشيت القديم", f.LegacyCollected),
             new("clinicGrossRevenue", "إجمالي إيراد العيادة", f.ClinicGross),
         };
         var compensation = new List<ReportLine>

@@ -1942,6 +1942,225 @@ namespace Clinic.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Clinic.Modules.Finance.Domain.LegacyHistoryEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("batch_id");
+
+                    b.Property<decimal?>("Cash")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("cash");
+
+                    b.Property<decimal?>("Cost")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("cost");
+
+                    b.Property<string>("DoctorLabel")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("doctor_label");
+
+                    b.Property<decimal?>("ExamFee")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("exam_fee");
+
+                    b.Property<decimal?>("InstapayCard")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("instapay_card");
+
+                    b.Property<DateOnly>("OccurredOn")
+                        .HasColumnType("date")
+                        .HasColumnName("occurred_on");
+
+                    b.Property<Guid>("PatientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("patient_id");
+
+                    b.Property<string>("ProcedureText")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("procedure_text");
+
+                    b.Property<decimal?>("Remaining")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("remaining");
+
+                    b.Property<string>("RowType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("row_type");
+
+                    b.Property<string>("SalesLabel")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("sales_label");
+
+                    b.Property<int>("SourceRow")
+                        .HasColumnType("integer")
+                        .HasColumnName("source_row");
+
+                    b.Property<string>("SourceSheet")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("source_sheet");
+
+                    b.HasKey("Id")
+                        .HasName("pk_legacy_history_entries");
+
+                    b.HasIndex("BatchId")
+                        .HasDatabaseName("ix_legacy_history_entries_batch_id");
+
+                    b.HasIndex("PatientId", "OccurredOn")
+                        .HasDatabaseName("ix_legacy_history_entries_patient_id_occurred_on");
+
+                    b.HasIndex("SourceSheet", "SourceRow")
+                        .IsUnique()
+                        .HasDatabaseName("ix_legacy_history_entries_source_sheet_source_row");
+
+                    b.ToTable("legacy_history_entries", "finance", t =>
+                        {
+                            t.HasCheckConstraint("ck_legacy_history_entries_amounts", "(exam_fee IS NULL OR exam_fee >= 0) AND (cash IS NULL OR cash >= 0) AND (instapay_card IS NULL OR instapay_card >= 0) AND (cost IS NULL OR cost >= 0) AND (remaining IS NULL OR remaining >= 0)");
+
+                            t.HasCheckConstraint("ck_legacy_history_entries_row_type", "row_type IN ('Treatment', 'Payment', 'Examination', 'NoMoney')");
+
+                            t.HasCheckConstraint("ck_legacy_history_entries_source_row", "source_row > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Clinic.Modules.Finance.Domain.LegacyImportBatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("EntryCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("entry_count");
+
+                    b.Property<Guid>("IdempotencyKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<DateTimeOffset>("ImportedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("imported_at");
+
+                    b.Property<Guid>("ImportedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("imported_by_user_id");
+
+                    b.Property<int>("OpeningBalanceCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("opening_balance_count");
+
+                    b.Property<decimal>("OpeningBalanceTotal")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("opening_balance_total");
+
+                    b.Property<string>("SourceSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("source_sha256");
+
+                    b.HasKey("Id")
+                        .HasName("pk_legacy_import_batches");
+
+                    b.HasIndex("IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_legacy_import_batches_idempotency_key");
+
+                    b.HasIndex("ImportedByUserId")
+                        .HasDatabaseName("ix_legacy_import_batches_imported_by_user_id");
+
+                    b.ToTable("legacy_import_batches", "finance", t =>
+                        {
+                            t.HasCheckConstraint("ck_legacy_import_batches_counts", "entry_count >= 0 AND opening_balance_count >= 0 AND opening_balance_total >= 0");
+
+                            t.HasCheckConstraint("ck_legacy_import_batches_sha", "source_sha256 ~ '^[0-9a-f]{64}$'");
+                        });
+                });
+
+            modelBuilder.Entity("Clinic.Modules.Finance.Domain.LegacyOpeningBalance", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateOnly>("AsOf")
+                        .HasColumnType("date")
+                        .HasColumnName("as_of");
+
+                    b.Property<string>("Basis")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("basis");
+
+                    b.Property<Guid>("BatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("batch_id");
+
+                    b.Property<Guid>("ChargeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("charge_id");
+
+                    b.Property<Guid>("PatientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("patient_id");
+
+                    b.Property<string>("SourceRefs")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("source_refs");
+
+                    b.HasKey("Id")
+                        .HasName("pk_legacy_opening_balances");
+
+                    b.HasIndex("BatchId")
+                        .HasDatabaseName("ix_legacy_opening_balances_batch_id");
+
+                    b.HasIndex("ChargeId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_legacy_opening_balances_charge_id");
+
+                    b.HasIndex("PatientId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_legacy_opening_balances_patient_id");
+
+                    b.HasIndex("ChargeId", "PatientId")
+                        .HasDatabaseName("ix_legacy_opening_balances_charge_id_patient_id");
+
+                    b.ToTable("legacy_opening_balances", "finance", t =>
+                        {
+                            t.HasCheckConstraint("ck_legacy_opening_balances_amount", "amount > 0");
+
+                            t.HasCheckConstraint("ck_legacy_opening_balances_basis", "basis IN ('WrittenRemaining', 'ImpliedRemaining')");
+                        });
+                });
+
             modelBuilder.Entity("Clinic.Modules.Finance.Domain.PatientCharge", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2015,7 +2234,7 @@ namespace Clinic.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("treatment_case_id");
 
-                    b.Property<Guid>("VisitId")
+                    b.Property<Guid?>("VisitId")
                         .HasColumnType("uuid")
                         .HasColumnName("visit_id");
 
@@ -2069,9 +2288,9 @@ namespace Clinic.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_patient_charges_discount_setter", "(discount_amount = 0 AND discount_set_by_user_id IS NULL AND discount_set_by_role IS NULL AND discount_set_at IS NULL) OR (discount_amount > 0 AND discount_set_by_user_id IS NOT NULL AND discount_set_by_role IN ('DOCTOR', 'SALES_RECEPTION', 'MANAGER') AND discount_set_at IS NOT NULL)");
 
-                            t.HasCheckConstraint("ck_patient_charges_kind", "charge_kind IN ('Treatment', 'Consultation')");
+                            t.HasCheckConstraint("ck_patient_charges_kind", "charge_kind IN ('Treatment', 'Consultation', 'LegacyBalance')");
 
-                            t.HasCheckConstraint("ck_patient_charges_kind_columns", "(charge_kind = 'Treatment' AND treatment_case_id IS NOT NULL AND case_work_item_id IS NOT NULL AND performing_doctor_id IS NOT NULL AND doctor_percentage_snapshot IS NOT NULL AND lab_model IS NOT NULL) OR (charge_kind = 'Consultation' AND treatment_case_id IS NULL AND case_work_item_id IS NULL AND performing_doctor_id IS NULL AND doctor_percentage_snapshot IS NULL AND lab_model IS NULL)");
+                            t.HasCheckConstraint("ck_patient_charges_kind_columns", "(charge_kind = 'Treatment' AND visit_id IS NOT NULL AND treatment_case_id IS NOT NULL AND case_work_item_id IS NOT NULL AND performing_doctor_id IS NOT NULL AND doctor_percentage_snapshot IS NOT NULL AND lab_model IS NOT NULL) OR (charge_kind = 'Consultation' AND visit_id IS NOT NULL AND treatment_case_id IS NULL AND case_work_item_id IS NULL AND performing_doctor_id IS NULL AND doctor_percentage_snapshot IS NULL AND lab_model IS NULL) OR (charge_kind = 'LegacyBalance' AND visit_id IS NULL AND treatment_case_id IS NULL AND case_work_item_id IS NULL AND performing_doctor_id IS NULL AND doctor_percentage_snapshot IS NULL AND lab_model IS NULL AND discount_amount = 0)");
 
                             t.HasCheckConstraint("ck_patient_charges_lab_model", "lab_model IS NULL OR lab_model IN ('General', 'Fixed')");
 
@@ -5718,6 +5937,58 @@ namespace Clinic.Persistence.Migrations
                         .HasConstraintName("fk_doctor_entitlements_allocations_allocation_charge");
                 });
 
+            modelBuilder.Entity("Clinic.Modules.Finance.Domain.LegacyHistoryEntry", b =>
+                {
+                    b.HasOne("Clinic.Modules.Finance.Domain.LegacyImportBatch", null)
+                        .WithMany()
+                        .HasForeignKey("BatchId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_legacy_history_entries_legacy_import_batches_batch_id");
+
+                    b.HasOne("Clinic.Modules.Patients.Domain.Patient", null)
+                        .WithMany()
+                        .HasForeignKey("PatientId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_legacy_history_entries_patients_patient_id");
+                });
+
+            modelBuilder.Entity("Clinic.Modules.Finance.Domain.LegacyImportBatch", b =>
+                {
+                    b.HasOne("Clinic.Modules.Identity.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("ImportedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_legacy_import_batches_users_imported_by_user_id");
+                });
+
+            modelBuilder.Entity("Clinic.Modules.Finance.Domain.LegacyOpeningBalance", b =>
+                {
+                    b.HasOne("Clinic.Modules.Finance.Domain.LegacyImportBatch", null)
+                        .WithMany()
+                        .HasForeignKey("BatchId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_legacy_opening_balances_legacy_import_batches_batch_id");
+
+                    b.HasOne("Clinic.Modules.Patients.Domain.Patient", null)
+                        .WithMany()
+                        .HasForeignKey("PatientId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_legacy_opening_balances_patients_patient_id");
+
+                    b.HasOne("Clinic.Modules.Finance.Domain.PatientCharge", null)
+                        .WithMany()
+                        .HasForeignKey("ChargeId", "PatientId")
+                        .HasPrincipalKey("Id", "PatientId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_legacy_opening_balances_charges_charge_patient");
+                });
+
             modelBuilder.Entity("Clinic.Modules.Finance.Domain.PatientCharge", b =>
                 {
                     b.HasOne("Clinic.Modules.Identity.Domain.User", null)
@@ -5751,7 +6022,6 @@ namespace Clinic.Persistence.Migrations
                         .HasForeignKey("VisitId", "PatientId")
                         .HasPrincipalKey("Id", "PatientId")
                         .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired()
                         .HasConstraintName("fk_patient_charges_visits_visit_patient");
 
                     b.HasOne("Clinic.Modules.Clinical.Domain.CaseWorkItem", null)

@@ -5,7 +5,11 @@ namespace Clinic.Modules.Finance.Domain;
 // The Finance ledger (DATABASE_DESIGN.md §13, FINANCE_DESIGN.md). Every table is insert-only (H): corrections are new rows,
 // nothing is ever updated or deleted, and every figure (Billed, Collected, Outstanding, Credit, shares) is derived.
 
-/// <summary>finance.patient_charges: established at Visit finalization with the discount snapshot; ownership = performing Doctor, forever.</summary>
+/// <summary>
+/// finance.patient_charges: established at Visit finalization with the discount snapshot; ownership = performing Doctor, forever.
+/// Owner decision O45 (2026-12-01): a <c>LegacyBalance</c> charge is the verified opening balance of a patient imported from the old
+/// daily sheet — no Visit, no Doctor, no case (so no Doctor share, Lab or commission); it is only collected like any other charge.
+/// </summary>
 internal sealed class PatientCharge : IAuditable
 {
     public Guid Id { get; init; }
@@ -13,7 +17,7 @@ internal sealed class PatientCharge : IAuditable
     public required string ChargeKind { get; init; }
     public Guid? TreatmentCaseId { get; init; }
     public Guid? CaseWorkItemId { get; init; }
-    public Guid VisitId { get; init; }
+    public Guid? VisitId { get; init; }
     public Guid? PerformingDoctorId { get; init; }
     public decimal? DoctorPercentageSnapshot { get; init; }
     public string? LabModel { get; init; }
@@ -155,6 +159,72 @@ internal static class ChargeKinds
 {
     public const string Treatment = "Treatment";
     public const string Consultation = "Consultation";
+    public const string LegacyBalance = "LegacyBalance";
+}
+
+/// <summary>finance.legacy_import_batches (O45): one Manager import call of the cleaned old daily-sheet history; insert-only.</summary>
+internal sealed class LegacyImportBatch
+{
+    public Guid Id { get; init; }
+    public Guid IdempotencyKey { get; init; }
+    public required string SourceSha256 { get; init; }
+    public int EntryCount { get; init; }
+    public int OpeningBalanceCount { get; init; }
+    public decimal OpeningBalanceTotal { get; init; }
+    public Guid ImportedByUserId { get; init; }
+    public DateTimeOffset ImportedAt { get; init; }
+}
+
+/// <summary>
+/// finance.legacy_history_entries (O45): one row of the old daily sheet as written there (date, procedure text, labels, money), with its
+/// source sheet + row. Read-only history: never a charge, payment, allocation, commission or Doctor share; insert-only.
+/// </summary>
+internal sealed class LegacyHistoryEntry
+{
+    public Guid Id { get; init; }
+    public Guid BatchId { get; init; }
+    public Guid PatientId { get; init; }
+    public required string SourceSheet { get; init; }
+    public int SourceRow { get; init; }
+    public DateOnly OccurredOn { get; init; }
+    public required string RowType { get; init; }
+    public string? ProcedureText { get; init; }
+    public string? DoctorLabel { get; init; }
+    public string? SalesLabel { get; init; }
+    public decimal? ExamFee { get; init; }
+    public decimal? Cash { get; init; }
+    public decimal? InstapayCard { get; init; }
+    public decimal? Cost { get; init; }
+    public decimal? Remaining { get; init; }
+}
+
+/// <summary>finance.legacy_opening_balances (O45): the verified opening balance behind one LegacyBalance charge; one per patient; insert-only.</summary>
+internal sealed class LegacyOpeningBalance
+{
+    public Guid Id { get; init; }
+    public Guid BatchId { get; init; }
+    public Guid PatientId { get; init; }
+    public Guid ChargeId { get; init; }
+    public decimal Amount { get; init; }
+    public DateOnly AsOf { get; init; }
+    public required string Basis { get; init; }
+    public required string SourceRefs { get; init; }
+}
+
+internal static class LegacyRowTypes
+{
+    public const string Treatment = "Treatment";
+    public const string Payment = "Payment";
+    public const string Examination = "Examination";
+    public const string NoMoney = "NoMoney";
+    public static readonly string[] All = [Treatment, Payment, Examination, NoMoney];
+}
+
+internal static class LegacyBalanceBases
+{
+    public const string WrittenRemaining = "WrittenRemaining";
+    public const string ImpliedRemaining = "ImpliedRemaining";
+    public static readonly string[] All = [WrittenRemaining, ImpliedRemaining];
 }
 
 internal static class AdjustmentKinds
