@@ -50,7 +50,15 @@ jobs:
       - name: tests (architecture, integration, migration safety, grants, role matrix, privacy, OpenAPI contract drift, backup/restore drill)
         env:
           CLINIC_PG_BIN: /usr/lib/postgresql/18/bin
-        run: dotnet test --solution Clinic.sln --no-build -c Release
+        # On failure the failing tests and their assertion messages are also emitted as check annotations (readable without a
+        # login on the public check-run API); synthetic test data only, no secrets in this job.
+        run: |
+          set -o pipefail
+          dotnet test --solution Clinic.sln --no-build -c Release 2>&1 | tee test-output.txt || {
+            sed 's/\x1b\[[0-9;]*m//g' test-output.txt | grep -E -A8 '^\s*failed |\[FAIL\]' | grep -vE '^\s+at |Stack Trace' | head -40 \
+              | while IFS= read -r line; do [ -n "${line// }" ] && echo "::error title=test failure::${line}"; done
+            exit 1
+          }
       - name: idempotent migration script (attached for review)
         run: dotnet ef migrations script --idempotent --project src/Clinic.Persistence --startup-project src/Clinic.Persistence --no-build --configuration Release -o migrations.sql
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
