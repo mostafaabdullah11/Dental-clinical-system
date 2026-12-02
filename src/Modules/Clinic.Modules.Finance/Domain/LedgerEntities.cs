@@ -160,6 +160,14 @@ internal static class ChargeKinds
     public const string Treatment = "Treatment";
     public const string Consultation = "Consultation";
     public const string LegacyBalance = "LegacyBalance";
+
+    /// <summary>The patient-facing name of a charge; only Treatment charges have a case (and so a procedure name).</summary>
+    public static string DisplayName(PatientCharge charge, IReadOnlyDictionary<Guid, string> procedureNames) => charge.ChargeKind switch
+    {
+        Consultation => "كشف",
+        LegacyBalance => "رصيد سابق (الشيت القديم)",
+        _ => charge.TreatmentCaseId is { } caseId ? procedureNames.GetValueOrDefault(caseId) ?? string.Empty : string.Empty,
+    };
 }
 
 /// <summary>finance.legacy_import_batches (O45): one Manager import call of the cleaned old daily-sheet history; insert-only.</summary>

@@ -296,7 +296,7 @@ internal static class PaymentHistory
         var names = await clinical.ProcedureNamesAsync(charges.Values.Where(c => c.TreatmentCaseId != null).Select(c => c.TreatmentCaseId!.Value), ct);
         var credit = await db.Set<PatientCreditEntry>().AsNoTracking().Where(c => ids.Contains(c.PaymentId) && c.EntryKind != CreditEntryKinds.AppliedToCharge)
             .GroupBy(c => c.PaymentId).Select(g => new { g.Key, Sum = g.Sum(c => c.Amount) }).ToDictionaryAsync(x => x.Key, x => x.Sum, ct);
-        string Name(Guid chargeId) => charges[chargeId].ChargeKind == ChargeKinds.Consultation ? "كشف" : names.GetValueOrDefault(charges[chargeId].TreatmentCaseId!.Value) ?? "";
+        string Name(Guid chargeId) => ChargeKinds.DisplayName(charges[chargeId], names);
         return payments.Select(p => (p, new PaymentHistoryItemDto(p.Id, p.Kind, p.Amount, p.PaymentMethodCode, p.PaidAt,
             allocations.Where(a => a.PaymentId == p.Id)
                 .Select(a => new PaymentAllocationLineDto(a.Id, a.ChargeId, Name(a.ChargeId), a.Amount, a.AllocationSource, a.ReversesAllocationId)).ToList(),

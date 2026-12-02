@@ -95,6 +95,14 @@ public sealed class LegacyHistoryTests(ApiFixture fixture)
             new { patientId = patient, amount = "200.00", method = "Cash", allocations = new[] { new { chargeId, amount = "200.00" } } });
         Assert.Equal(HttpStatusCode.Created, paid.StatusCode);
         Assert.Equal(300m, Money((await Http.JsonAsync(await sales.GetAsync($"/api/sales/patients/{patient}/balance"))).GetProperty("outstanding")));
+        // Every payment view handles a charge without a case / Doctor (regression: the Manager payments view returned 500).
+        var salesHistory = await Http.JsonAsync(await sales.GetAsync($"/api/sales/patients/{patient}/payments"));
+        Assert.Contains("رصيد سابق (الشيت القديم)", salesHistory.GetRawText());
+        var managerPayments = await Http.JsonAsync(await manager.GetAsync("/api/manager/finance/payments"));
+        Assert.Contains("رصيد سابق (الشيت القديم)", managerPayments.GetRawText());
+        await Http.JsonAsync(await manager.GetAsync("/api/manager/finance/charges"));
+        await Http.JsonAsync(await manager.GetAsync("/api/manager/finance/pending-entitlements"));
+
         foreach (var table in new[] { "finance.doctor_entitlements", "finance.revenue_distributions" })
         {
             Assert.Equal(0, await fixture.Database.ScalarAsync<long>($"SELECT count(*) FROM {table} WHERE charge_id = '{chargeId}'"));
