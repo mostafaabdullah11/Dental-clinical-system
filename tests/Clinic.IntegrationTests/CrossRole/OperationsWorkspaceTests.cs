@@ -475,6 +475,7 @@ public sealed class OperationsWorkspaceTests(ApiFixture fixture)
     public async Task The_daily_sheet_shows_no_shows_reschedules_and_payments_for_earlier_work_honestly()
     {
         using var w = await Task3.WorldAsync(fixture);
+        await Task4.SetLabPercentageAsync(w.Manager, "20.00"); // own setup: the treatment collection below needs a lab rate (order-independent)
         var today = ClinicToday();
         var noShow = await Task3.BookAsync(w.SalesClient, w.Patient.Id, w.Doctor.StaffId, Task3.Now(fixture));
         var confirmedNoShow = await Http.JsonAsync(await w.SalesClient.PostAsync($"/api/sales/appointments/{noShow.Id()}/status", new { status = "Confirmed", reason = (string?)null }, noShow.Version()));
