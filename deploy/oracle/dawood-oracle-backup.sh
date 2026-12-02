@@ -20,7 +20,7 @@ heartbeat() { # $1 = "" (success) or "/fail"
 }
 
 OCI=/home/ubuntu/bin/oci
-IMAGE=ghcr.io/mostafaabdullah11/clinic-backup:sha-f5873e423882dcd8b5143288a16b5add411f1933
+IMAGE=ghcr.io/mostafaabdullah11/clinic-backup:sha-9d558ba9294358ab0ab47deb340c315c31e10d59
 BUCKET=dawood-clinic-backups
 NAMESPACE=axa45hfexind
 REGION=me-jeddah-1
