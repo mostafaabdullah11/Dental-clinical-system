@@ -60,7 +60,13 @@ Tools: `legacy_migration.py preview|emit` (WSL, `python -I`) builds the preview 
 
 Migrations applied as `clinic_migrator` (64 → 67). Import: 3,941 history rows + 180 opening balances (326,265 EGP: 98 written = 271,550; 82 implied = 54,715), 5 batches, 0 failures; database totals identical to the preview (every money column); a full re-run replayed all 5 batches and wrote nothing; 0 payments, 0 Doctor entitlements / earnings / distributions; 13/13 integrity checks 0. Synthetic patient + synthetic 1,000 EGP balance, 400 EGP cash collected: outstanding 600, dashboard «billed today» unchanged (0), «collected today» 400, report line legacyBalanceCollected 400 = clinic gross 400, 0 Doctor rows, 0 commission items, integrity 0.
 
-## Production procedure (needs the Owner's explicit approval — not done)
+## Production migration — DONE 2026-12-02 (Owner approval of the reconciled preview)
+
+Release `9d558ba` (CI green), migrations 64 → 67, then the import: 3,941 history rows (2,420 patients) + 180 opening balances
+(98 written = 271,550 EGP; 82 implied = 54,715 EGP; total 326,265 EGP) — database figures identical to the preview, 0 payments, 0 Doctor
+entitlements / earnings / distributions, 13/13 integrity checks 0; a second run replayed every batch. Before it: no intervening activity on
+any migrated patient (the clinic's first 4 new patients were unrelated), a fresh encrypted off-site backup and a restore rehearsal.
+Not imported (private review workbooks): 964 rows, 274 balances. Procedure used:
 
 1. Fresh off-site backup (`sudo systemctl start dawood-oracle-backup`).
 2. Build the backend and migrator images of the release commit on the server (`dawood-ctl build backend`, `dawood-ctl build migrator`), `dawood-ctl migrate` (64 → 67), `dawood-ctl up` (smoke).

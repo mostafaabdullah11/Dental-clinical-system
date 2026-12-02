@@ -52,7 +52,13 @@ wait_healthy() {
 }
 
 smoke() {
-  bash "${DAWOOD_REPO}/deploy/scripts/smoke.sh" "https://$(env_get DAWOOD_DOMAIN)" || return 1
+  local i base="https://$(env_get DAWOOD_DOMAIN)"
+  # A freshly recreated Caddy needs a few seconds before it serves: wait for /health/live before the smoke (deploy 2026-12-02).
+  for i in $(seq 1 30); do
+    [[ "$(curl -s -m 5 -o /dev/null -w '%{http_code}' "${base}/health/live")" == 200 ]] && break
+    sleep 2
+  done
+  bash "${DAWOOD_REPO}/deploy/scripts/smoke.sh" "${base}" || return 1
   docker logs --since 10m dawood-worker 2>&1 | grep -q 'Clinic worker started with jobs J1-.*J2-.*J3-.*J4-.*J5-.*J7-' \
     || docker logs dawood-worker 2>&1 | grep -q 'Clinic worker started with jobs J1-.*J2-.*J3-.*J4-.*J5-.*J7-' \
     || { log "worker did not register every recurring job"; return 1; }
