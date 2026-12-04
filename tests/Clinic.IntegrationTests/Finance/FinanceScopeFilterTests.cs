@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Text.Json;
 using Clinic.IntegrationTests.Clinical;
 using Clinic.IntegrationTests.Crm;
@@ -140,7 +140,8 @@ public sealed class FinanceScopeFilterTests(ApiFixture fixture)
         var audit = await Http.JsonAsync(await manager.GetAsync($"/api/manager/reports/commission-eligibility?salesEmployeeId={salesA}"));
         var rows = audit.GetProperty("rows").EnumerateArray().ToList();
         Assert.All(rows, r => Assert.Equal(salesA, r.GetProperty("salesEmployeeId").GetGuid()));
-        Assert.Contains(rows, r => r.Id() == s.LeadPatient1 && r.GetProperty("state").GetString() == "ArrivedEligible");
+        // Owner decision O46: this Lead patient paid treatment money only (no examination fee) — nothing commissionable was collected.
+        Assert.Contains(rows, r => r.Id() == s.LeadPatient1 && r.GetProperty("state").GetString() == "ArrivedNoCollection");
         Assert.DoesNotContain(rows, r => r.Id() == s.W.Patient.Id || r.Id() == s.LeadPatient2);
         Assert.Equal(rows.Count, audit.GetProperty("byState").EnumerateArray().Sum(b => b.GetProperty("count").GetInt32()));
         var everyone = await Http.JsonAsync(await manager.GetAsync("/api/manager/reports/commission-eligibility"));
@@ -152,8 +153,8 @@ public sealed class FinanceScopeFilterTests(ApiFixture fixture)
         var performance = await Http.JsonAsync(await manager.GetAsync($"/api/manager/reports/sales-performance?from={day}&to={day}"));
         var rowA = performance.GetProperty("employees").EnumerateArray().Single(e => e.GetProperty("salesEmployeeId").ValueKind == JsonValueKind.String
             && e.GetProperty("salesEmployeeId").GetGuid() == salesA);
-        Assert.Equal(1000m, rowA.Money("leadSourcedCollected")); // the Walk-In patient's 1000 is not Sales A's
-        Assert.Equal(50m, rowA.Money("commissionAccrued")); // 5.00% of the Lead patient's collected money, as before
+        Assert.Equal(0m, rowA.Money("leadSourcedCollected")); // O46: the base is examination fees only — the 1,000 was treatment money
+        Assert.Equal(0m, rowA.Money("commissionAccrued"));    // treatment-only collections earn no commission
 
         // Combined: Sales A's Lead patient × Doctor A's work.
         Assert.Equal(new[] { s.A1.ChargeId },

@@ -240,6 +240,13 @@ internal static class AdjustmentKinds
     public const string DiscountCorrection = "DiscountCorrection";
     public const string PriceCorrection = "PriceCorrection";
     public const string OrthoTermsChange = "OrthoTermsChange";
+
+    /// <summary>
+    /// Owner decision O47 (2026-12-04): the Manager's confirmed settlement of a balance already settled outside the system — a negative
+    /// entry equal to the outstanding amount. Not a payment: no collection, no Doctor share, no commission, not revenue; the charge's
+    /// original price and history stay.
+    /// </summary>
+    public const string Settlement = "Settlement";
 }
 
 internal static class PaymentKinds

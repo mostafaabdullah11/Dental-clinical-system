@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Text.Json;
 using Clinic.IntegrationTests.Clinical;
 using Clinic.IntegrationTests.Crm;
@@ -37,18 +37,21 @@ public sealed class PayrollFlowTests(ApiFixture fixture)
         using var w = await Task3.WorldAsync(fixture);
         await Task4.SetLabPercentageAsync(w.Manager, "20.00");
 
-        // Lead-sourced patient of Sales S1 (5%) and a Walk-In patient.
+        // Lead-sourced patient of Sales S1 (5%) and a Walk-In patient. Owner decision O46: commission only on the examination fee
+        // (كشف) collected — the 2,000 treatment money earns nothing, the 400 examination fee is the whole commission base.
         var leadPatient = await Task4.LeadPatientAsync(w.SalesClient);
-        var leadLine = await Task4.FinalizedLineAsync(fixture, w.DoctorClient, w.SalesClient, leadPatient, w.Doctor.StaffId, price: "2000.00");
+        var leadLine = await Task4.FinalizedLineAsync(fixture, w.DoctorClient, w.SalesClient, leadPatient, w.Doctor.StaffId, price: "2000.00",
+            consultationFee: "400.00");
+        var exam = leadLine.ConsultationChargeId!.Value;
         var walkInLine = await Task4.FinalizedLineAsync(fixture, w.DoctorClient, w.SalesClient, w.Patient.Id, w.Doctor.StaffId, price: "500.00");
 
-        await Task4.PayAsync(w.SalesClient, leadPatient, "1000.00", (leadLine.ChargeId, "1000.00"));             // 5% → 50
+        await Task4.PayAsync(w.SalesClient, leadPatient, "1200.00", (leadLine.ChargeId, "1000.00"), (exam, "200.00")); // 5% of 200 → 10 (partial fee)
         await Http.JsonAsync(await w.Manager.PutAsync($"/api/manager/sales-employees/{w.Sales.StaffId}/commission",
             new { commissionPercentage = "7.00", reason = "زيادة" }));                                             // future collections only
-        var second = await Task4.PayAsync(w.SalesClient, leadPatient, "1000.00", (leadLine.ChargeId, "1000.00")); // 7% → 70
+        var second = await Task4.PayAsync(w.SalesClient, leadPatient, "1200.00", (leadLine.ChargeId, "1000.00"), (exam, "200.00")); // 7% of 200 → 14
         await Task4.PayAsync(w.SalesClient, w.Patient.Id, "500.00", (walkInLine.ChargeId, "500.00"));            // Walk-In → 0
         await Http.JsonAsync(await w.Manager.PostKeyedAsync($"/api/manager/payments/{second.GetProperty("paymentId").GetGuid()}/reversal",
-            new { reason = "دفع بالخطأ" }));                                                                     // −70 at the original rate
+            new { reason = "دفع بالخطأ" }));                                                                     // −14 at the original rate
 
         // An inactive Sales employee accrues nothing on later collections.
         var s2 = await fixture.CreateSalesAsync(w.Manager);
@@ -71,13 +74,13 @@ public sealed class PayrollFlowTests(ApiFixture fixture)
             var sales = await Http.JsonAsync(await manager.GetAsync($"/api/manager/payroll/sales/{salesDraft.Id()}"));
             var items = sales.GetProperty("commissionItems").EnumerateArray().Select(i => $"{Task4.M(i.Money("baseAmount"))}@{Task4.M(i.Money("percentage"))}={Task4.M(i.Money("commission"))}")
                 .Order(StringComparer.Ordinal).ToList();
-            Assert.Equal(["-1000.00@7.00=-70.00", "1000.00@5.00=50.00", "1000.00@7.00=70.00"], items);
-            Assert.Equal(50m, sales.Money("commissionTotal"));
+            Assert.Equal(["-200.00@7.00=-14.00", "200.00@5.00=10.00", "200.00@7.00=14.00"], items); // treatment money: no item at all
+            Assert.Equal(10m, sales.Money("commissionTotal"));
             Assert.Equal(6000m, sales.Money("baseSalarySnapshot"));
             await Http.JsonAsync(await manager.PostAsync($"/api/manager/payroll/sales/{salesDraft.Id()}/adjustments", new { kind = "Bonus", amount = "250.00", reason = "تميز" }));
             var finalized = await Http.JsonAsync(await manager.PostAsync($"/api/manager/payroll/sales/{salesDraft.Id()}/finalize"));
             Assert.Equal("Finalized", finalized.GetProperty("status").GetString());
-            Assert.Equal(6300m, finalized.Money("netSalary"));
+            Assert.Equal(6260m, finalized.Money("netSalary")); // 6,000 + 10 + 250
 
             // Finalized payroll is immutable (G2) and a rate change later never recalculates it.
             Assert.Equal("23514", await fixture.Database.TryExecuteAsync(
@@ -97,6 +100,7 @@ public sealed class PayrollFlowTests(ApiFixture fixture)
             Assert.Equal(0, s2Payroll.GetProperty("commissionItems").GetArrayLength());
 
             // Doctor payroll: earnings 40% of (1,000 + 1,000 − 1,000) + 40% of 500 + 40% of 1,000 = 1,000; +100 adjustment.
+            // (The examination-fee money creates no Doctor share — unchanged.)
             var doctorDraft = await Http.JsonAsync(await manager.PostAsync("/api/manager/payroll/doctors/drafts", new { doctorId = w.Doctor.StaffId, month }),
                 HttpStatusCode.Created);
             Assert.Equal(1000m, doctorDraft.Money("doctorShareTotal"));

@@ -372,7 +372,9 @@ public sealed class DatabaseGateTests(ApiFixture fixture)
                 "Finance_ImplantCrownAbutmentScrew", "Identity_SalesLeadCreation", "Patients_LegacyImportWithoutAge",
                 "Identity_PatientsLegacyImportPermission",
                 // Owner decision O45 (2026-12-01): history of the old daily sheet.
-                "Finance_LegacyHistory", "Xref_LegacyHistoryForeignKeys", "Identity_LegacyHistoryImportPermission"],
+                "Finance_LegacyHistory", "Xref_LegacyHistoryForeignKeys", "Identity_LegacyHistoryImportPermission",
+                // Owner decision O47 (2026-12-04): balance settlement.
+                "Finance_ChargeSettlement"],
             applied.Select(m => m[15..]));
     }
 }

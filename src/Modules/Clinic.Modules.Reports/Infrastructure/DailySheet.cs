@@ -133,11 +133,14 @@ internal sealed class DailySheet(ReportDb db, ReportQueries queries, IClinicSett
         var charges = (await db.QueryAsync("""
             WITH b AS (
               SELECT c.visit_id, c.charge_kind,
-                     c.final_price + COALESCE((SELECT sum(a.amount_delta) FROM finance.charge_adjustments a WHERE a.charge_id = c.id), 0) AS billed,
+                     c.final_price + COALESCE((SELECT sum(a.amount_delta) FROM finance.charge_adjustments a WHERE a.charge_id = c.id
+                                                AND a.adjustment_kind <> 'Settlement'), 0) AS billed,
+                     COALESCE((SELECT -sum(a.amount_delta) FROM finance.charge_adjustments a WHERE a.charge_id = c.id
+                                AND a.adjustment_kind = 'Settlement'), 0) AS settled,
                      COALESCE((SELECT sum(x.amount) FROM finance.payment_allocations x WHERE x.charge_id = c.id), 0) AS collected
                 FROM finance.patient_charges c WHERE c.visit_id = ANY(@p0))
             SELECT visit_id, sum(billed) FILTER (WHERE charge_kind = 'Treatment'), sum(billed) FILTER (WHERE charge_kind = 'Consultation'),
-                   sum(billed - collected)
+                   sum(billed - settled - collected)
               FROM b GROUP BY visit_id
             """, r => (VisitId: r.GetGuid(0), Cost: r.IsDBNull(1) ? (decimal?)null : r.GetDecimal(1), Consultation: r.IsDBNull(2) ? (decimal?)null : r.GetDecimal(2),
             Remaining: r.Money(3)), ct, visitIds)).ToDictionary(c => c.VisitId);

@@ -1,3 +1,4 @@
+import { BalanceSettlementCard } from '../components/finance/BalanceSettlementCard';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
@@ -81,6 +82,7 @@ export function FinanceManagerPage() {
     <section className="finance-page">
       <PageHeader title="المالية" lead="المستحقات والمدفوعات والأرصدة ومستحقات الأطباء — من السجل المالي مباشرة، مع المراجعات المسجلة." />
       <ScopeBar scope={scope} onScope={(s) => go(s)} range={range} />
+      <BalanceSettlementCard />
       {!scopeReady(scope) ? (
         <div className="card finance-empty">
           <EmptyState
@@ -262,7 +264,7 @@ function SalesSummary({ salesEmployeeId, range }: { salesEmployeeId: string; ran
     <div className="card finance-summary" aria-label="ملخص حسابات موظف المبيعات">
       <h2>{row?.name ?? 'موظف المبيعات'} {row && !row.isActive && <small className="muted">(غير نشط — لا عمولة على تحصيلات جديدة)</small>}</h2>
       <div className="sheet-figures" role="list">
-        <Figure label="المحصل من مرضى الليدز (تحصيلات الفترة)" value={`${formatMoney(row?.leadSourcedCollected ?? '0')} ج.م`} />
+        <Figure label="رسوم الكشف المحصلة من مرضى الليدز (أساس العمولة)" value={`${formatMoney(row?.leadSourcedCollected ?? '0')} ج.م`} />
         <Figure label="العمولة المستحقة" value={`${formatMoney(row?.commissionAccrued ?? '0')} ج.م`} />
         <Figure label="محصل بانتظار الحضور" value={`${formatMoney(row?.awaitingArrival ?? '0')} ج.م`} warn={!isZeroMoney(row?.awaitingArrival ?? '0')} />
         <Figure label="مرضى من الليدز" value={String(leadPatients)} />
@@ -273,8 +275,8 @@ function SalesSummary({ salesEmployeeId, range }: { salesEmployeeId: string; ran
         <Figure label={`عمولة لم تُدفع بعد (${pay.unpaidCount})`} value={`${formatMoney(pay.unpaid)} ج.م`} warn={pay.unpaidCount > 0} />
       </div>
       <p className="hint">
-        العمولة على المبالغ المحصلة فقط وبعد حضور المريض أو إنهاء زيارة — الإسناد أو الحجز وحده لا يُحتسب، والمرضى المباشرون (Walk-In) بلا عمولة،
-        وبالنسبة السارية وقت التحصيل. «تحصيلات الفترة» = كل ما حُصّل في الفترة من مرضى الليدز ولو على مستحقات أقدم (أساس العمولة)؛ جدول «المستحقات» أسفله يعرض مستحقات الفترة نفسها وما حُصّل عليها. أعداد الليدز حتى اليوم.
+        العمولة على رسوم الكشف المحصلة فقط (لا عمولة على العلاج أو الأقساط) وبعد حضور المريض أو إنهاء زيارة — الإسناد أو الحجز وحده لا يُحتسب، والمرضى المباشرون (Walk-In) بلا عمولة،
+        وبالنسبة السارية وقت التحصيل. «أساس العمولة» = رسوم الكشف المحصلة في الفترة من مرضى الليدز ولو على كشف أقدم؛ جدول «المستحقات» أسفله يعرض مستحقات الفترة نفسها وما حُصّل عليها. أعداد الليدز حتى اليوم.
       </p>
     </div>
   );

@@ -79,7 +79,7 @@ internal sealed class Dashboards(ReportDb db, ReportQueries queries, IClinicSett
               (SELECT count(*) FROM scheduling.appointment_arrivals WHERE voided_at IS NULL AND (arrived_at AT TIME ZONE @p0)::date = @p1),
               (SELECT count(*) FROM clinical.visits WHERE (finalized_at AT TIME ZONE @p0)::date = @p1),
               (SELECT COALESCE(sum(final_price), 0) FROM finance.patient_charges WHERE charge_kind <> 'LegacyBalance' AND (charged_at AT TIME ZONE @p0)::date = @p1)
-              + (SELECT COALESCE(sum(amount_delta), 0) FROM finance.charge_adjustments WHERE (created_at AT TIME ZONE @p0)::date = @p1),
+              + (SELECT COALESCE(sum(amount_delta), 0) FROM finance.charge_adjustments WHERE adjustment_kind <> 'Settlement' AND (created_at AT TIME ZONE @p0)::date = @p1),
               (SELECT COALESCE(sum(amount), 0) FROM finance.payment_allocations WHERE (allocated_at AT TIME ZONE @p0)::date = @p1),
               (SELECT COALESCE(sum(amount), 0) FROM expenses.clinic_expenses WHERE expense_date = @p1),
               (SELECT count(*) FROM crm.leads WHERE (created_at AT TIME ZONE @p0)::date = @p1),

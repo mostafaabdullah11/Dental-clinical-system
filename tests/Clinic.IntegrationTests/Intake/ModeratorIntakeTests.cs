@@ -182,15 +182,17 @@ public sealed class ModeratorIntakeTests(ApiFixture fixture)
             FROM patients.patient_contacts WHERE patient_id = '{patientId}'
             """));
 
-        // Commission is unchanged: nothing at conversion; collected money of this Lead-sourced patient pays the Original Sales (5%).
+        // Nothing at conversion; the collected EXAMINATION FEE of this Lead-sourced patient pays the Original Sales (5%) — the treatment
+        // money does not (Owner decision O46).
         Assert.Equal(0, await fixture.Database.ScalarAsync<long>($"SELECT count(*) FROM payroll.sales_payroll_commission_items WHERE patient_id = '{patientId}'"));
-        var line = await Task4.FinalizedLineAsync(fixture, w.DoctorClient, w.SalesClient, patientId, w.Doctor.StaffId, price: "1000.00");
-        await Task4.PayAsync(w.SalesClient, patientId, "1000.00", (line.ChargeId, "1000.00"));
+        var line = await Task4.FinalizedLineAsync(fixture, w.DoctorClient, w.SalesClient, patientId, w.Doctor.StaffId, price: "1000.00", consultationFee: "200.00");
+        await Task4.PayAsync(w.SalesClient, patientId, "1200.00", (line.ChargeId, "1000.00"), (line.ConsultationChargeId!.Value, "200.00"));
         var draft = await Http.JsonAsync(await w.Manager.PostAsync("/api/manager/payroll/sales/drafts",
             new { salesEmployeeId = w.Sales.StaffId, month = CurrentMonth() }), HttpStatusCode.Created);
         var item = Assert.Single(draft.GetProperty("commissionItems").EnumerateArray());
         Assert.Equal(patientId, item.GetProperty("patientId").GetGuid());
-        Assert.Equal(50m, item.Money("commission"));
+        Assert.Equal(200m, item.Money("baseAmount"));
+        Assert.Equal(10m, item.Money("commission"));
     }
 
     [Fact] // §34: Moderator → direct patient with a responsible Sales; no Lead, no Original Sales, no commission, registration only

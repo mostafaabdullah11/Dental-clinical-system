@@ -175,6 +175,7 @@ internal sealed class FinancialReports(ReportQueries queries, IOrthoReceivables 
             new("pendingFixedLabEntitlement", "مستحقات أطباء معلقة (معمل ثابت)", f.PendingFixed),
             new("patientCredit", "رصيد المرضى الدائن", f.PatientCredit),
             new("outstanding", "المتبقي على المرضى", f.Outstanding),
+            new("settledBalances", "أرصدة مُسوّاة بتأكيد المدير (بدون تحصيل)", f.Settled),
             new("refunds", "المبالغ المستردة", f.Refunds),
             new("reversals", "عمليات الإلغاء", f.Reversals),
             new("notAccruedInactiveSales", "غير مستحقة — موظف مبيعات غير نشط", f.NotAccruedInactive),
@@ -237,7 +238,7 @@ internal sealed class FinancialReports(ReportQueries queries, IOrthoReceivables 
                 r.PendingEntitlement, r.LabAmount, r.ClinicShare]));
 
     public static (IReadOnlyList<string>, IEnumerable<IReadOnlyList<object?>>) SalesPerformanceCsv(SalesPerformanceDto r) =>
-        (["الموظف", "نشط", "المحصل من العملاء المحتملين", "العمولة المستحقة", "غير مستحقة — غير نشط", "بانتظار حضور المريض"],
+        (["الموظف", "نشط", "رسوم الكشف المحصلة من العملاء المحتملين", "العمولة المستحقة", "غير مستحقة — غير نشط", "بانتظار حضور المريض"],
             r.Employees.Select(e => (IReadOnlyList<object?>)[e.Name, e.IsActive, e.LeadSourcedCollected, e.CommissionAccrued, e.NotAccruedInactive,
                     e.AwaitingArrival])
                 .Append(["المرضى المباشرون (Walk-In)", null, r.WalkInCollected, r.WalkInCommission, 0m, 0m]));

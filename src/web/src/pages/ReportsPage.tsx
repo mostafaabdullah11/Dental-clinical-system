@@ -26,7 +26,7 @@ const reportLabels: Record<ReportName, string> = {
 const columnLabels: Record<string, string> = {
   doctorName: 'الطبيب', isActive: 'نشط', charges: 'عدد البنود', billed: 'المستحق', collected: 'المحصل', entitlement: 'الاستحقاق',
   recognizedShare: 'الحصة المعترف بها', pendingEntitlement: 'معلق', labAmount: 'المعمل', clinicShare: 'حصة العيادة', name: 'الموظف',
-  leadSourcedCollected: 'المحصل من العملاء المحتملين', commissionAccrued: 'العمولة المستحقة', notAccruedInactive: 'غير مستحقة — غير نشط',
+  leadSourcedCollected: 'رسوم الكشف المحصلة من العملاء المحتملين', commissionAccrued: 'العمولة المستحقة', notAccruedInactive: 'غير مستحقة — غير نشط',
   awaitingArrival: 'بانتظار حضور المريض',
   patientCode: 'كود المريض', patientName: 'المريض', effectiveTotal: 'الإجمالي الفعلي', outstanding: 'المتبقي', overdueAmount: 'المتأخر',
   overdueCount: 'أقساط متأخرة', nextDueDate: 'القسط القادم', nextDueAmount: 'قيمة القسط القادم', expenseDate: 'التاريخ', category: 'الفئة',
@@ -117,7 +117,7 @@ function CommissionEligibilityAudit() {
   const [state, setState] = useState<CommissionState | 'all'>('all');
   const rows = data?.rows.filter((r) => state === 'all' || r.state === state) ?? [];
   return (
-    <Section title="أهلية العمولة (الحضور الفعلي)" sub="لا تُستحق عمولة على عميل محتمل إلا بعد حضوره إلى العيادة؛ الحجز أو التأكيد وحده لا يكفي.">
+    <Section title="أهلية العمولة (الحضور الفعلي)" sub="العمولة على رسوم الكشف المحصلة فقط، ولا تُستحق على عميل محتمل إلا بعد حضوره إلى العيادة؛ الحجز أو التأكيد وحده لا يكفي.">
       <ErrorBanner error={error} />
       {data && (
         <>
@@ -227,7 +227,7 @@ function Generic({ data }: { data: unknown }) {
     <div className="card">
       {extra && 'walkInCollected' in extra && (
         <p>
-          المرضى المباشرون (Walk-In): المحصل {String(extra.walkInCollected)} — العمولة {String(extra.walkInCommission)}
+          المرضى المباشرون (Walk-In): رسوم الكشف المحصلة {String(extra.walkInCollected)} — العمولة {String(extra.walkInCommission)}
         </p>
       )}
       {extra && 'byCategory' in extra && <Lines title="حسب الفئة" lines={extra.byCategory as ReportLine[]} />}

@@ -56,8 +56,9 @@ internal static class FinanceLedgerModel
         {
             e.ToTable("charge_adjustments", Schema, t =>
             {
-                t.HasCheckConstraint("ck_charge_adjustments_kind", "adjustment_kind IN ('DiscountCorrection', 'PriceCorrection', 'OrthoTermsChange')");
-                t.HasCheckConstraint("ck_charge_adjustments_delta", "amount_delta <> 0 AND (adjustment_kind <> 'OrthoTermsChange' OR amount_delta > 0)");
+                t.HasCheckConstraint("ck_charge_adjustments_kind", "adjustment_kind IN ('DiscountCorrection', 'PriceCorrection', 'OrthoTermsChange', 'Settlement')");
+                t.HasCheckConstraint("ck_charge_adjustments_delta",
+                    "amount_delta <> 0 AND (adjustment_kind <> 'OrthoTermsChange' OR amount_delta > 0) AND (adjustment_kind <> 'Settlement' OR amount_delta < 0)");
             });
             e.HasKey(x => x.Id);
             e.Property(x => x.AmountDelta).HasPrecision(12, 2);

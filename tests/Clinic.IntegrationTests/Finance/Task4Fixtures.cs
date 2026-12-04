@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Text.Json;
 using Clinic.IntegrationTests.Clinical;
 using Clinic.IntegrationTests.Crm;
@@ -7,7 +7,8 @@ using Clinic.IntegrationTests.Infrastructure;
 namespace Clinic.IntegrationTests.Finance;
 
 /// <summary>One finalized priced line and the charge Finance established for it.</summary>
-public sealed record FinalizedLine(Guid VisitId, Guid RecordId, Guid CaseId, Guid ChargeId);
+/// <summary>A finalized Visit with one treatment; <c>ConsultationChargeId</c> = its examination-fee (كشف) charge, when a fee was entered.</summary>
+public sealed record FinalizedLine(Guid VisitId, Guid RecordId, Guid CaseId, Guid ChargeId, Guid? ConsultationChargeId = null);
 
 public static class Task4
 {
@@ -25,7 +26,8 @@ public static class Task4
     /// Fixed Lab, finalizes, and returns the established charge.
     /// </summary>
     public static async Task<FinalizedLine> FinalizedLineAsync(ApiFixture fixture, ApiClient doctor, ApiClient sales, Guid patientId, Guid doctorId,
-        string procedureCode = "RootCanal", string price = "1500.00", string? discount = null, string? fixedLab = null, string[]? teeth = null)
+        string procedureCode = "RootCanal", string price = "1500.00", string? discount = null, string? fixedLab = null, string[]? teeth = null,
+        string? consultationFee = null)
     {
         var appointment = await Task3.BookAsync(sales, patientId, doctorId, Task3.Now(fixture));
         await Http.ExpectAsync(await sales.PostAsync($"/api/sales/appointments/{appointment.Id()}/arrival"), HttpStatusCode.Created);
@@ -50,10 +52,19 @@ public static class Task4
             await Http.JsonAsync(await doctor.PostAsync($"/api/doctor/fixed-lab/{caseId}", body), HttpStatusCode.Created);
         }
 
+        if (consultationFee is not null)
+        {
+            var current = await Task3.GetVisitAsync(doctor, visit.Id());
+            await Http.JsonAsync(await doctor.PutAsync($"/api/doctor/visits/{visit.Id()}", new { clinicalNotes = (string?)null, consultationFee }, current.Version()));
+        }
+
         await Task3.FinalizeAsync(doctor, visit.Id());
         var balance = await BalanceAsync(sales, patientId);
-        var charge = balance.GetProperty("charges").EnumerateArray().Single(c => c.GetProperty("visitId").GetGuid() == visit.Id());
-        return new FinalizedLine(visit.Id(), recordId, caseId, charge.Id());
+        var ofVisit = balance.GetProperty("charges").EnumerateArray()
+            .Where(c => c.GetProperty("visitId").ValueKind == JsonValueKind.String && c.GetProperty("visitId").GetGuid() == visit.Id()).ToList();
+        var charge = ofVisit.Single(c => c.GetProperty("kind").GetString() == "Treatment");
+        var consultation = ofVisit.SingleOrDefault(c => c.GetProperty("kind").GetString() == "Consultation");
+        return new FinalizedLine(visit.Id(), recordId, caseId, charge.Id(), consultation.ValueKind == JsonValueKind.Undefined ? null : consultation.Id());
     }
 
     public static async Task<JsonElement> BalanceAsync(ApiClient client, Guid patientId) =>

@@ -108,6 +108,7 @@ public static class FinanceModule
         services.AddScoped<CorrectionCommands>();
         services.AddScoped<FinanceViews>();
         services.AddScoped<LegacyHistoryImport>();
+        services.AddScoped<BalanceSettlement>();
         services.AddScoped<InstallmentPlanViews>();
         services.AddScoped<IOrthoChargeAdjustments, OrthoChargeAdjustments>();
         services.TryAddScoped<IOrthoChargeRegistry, NoOrthoCharges>();
@@ -130,6 +131,7 @@ public static class FinanceModule
         ManagerFinanceEndpoints.Map(manager);
         InstallmentPlanEndpoints.MapManager(manager);
         LegacyHistoryEndpoints.MapManager(manager);
+        BalanceSettlementEndpoints.MapManager(manager);
     }
 
     public static void ConfigureModel(ModelBuilder model, bool task4 = true, bool installmentPlans = true)

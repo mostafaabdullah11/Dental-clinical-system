@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Text.Json;
 using Clinic.IntegrationTests.Clinical;
 using Clinic.IntegrationTests.Crm;
@@ -535,19 +535,30 @@ public sealed class OperationsWorkspaceTests(ApiFixture fixture)
 
         // C: arrived (twice: an arrival voided and recorded again) and treated, then paid — eligible once per collection.
         var patientC = await Task4.LeadPatientAsync(w.SalesClient);
-        var lineC = await Task4.FinalizedLineAsync(fixture, w.DoctorClient, w.SalesClient, patientC, w.Doctor.StaffId, price: "2000.00");
+        var lineC = await Task4.FinalizedLineAsync(fixture, w.DoctorClient, w.SalesClient, patientC, w.Doctor.StaffId, price: "2000.00", consultationFee: "300.00");
         var appointmentC = await fixture.Database.ScalarAsync<Guid>($"SELECT appointment_id FROM clinical.visits WHERE id = '{lineC.VisitId}'");
         await Http.ExpectAsync(await w.SalesClient.PostAsync($"/api/sales/appointments/{appointmentC}/arrival/void"), HttpStatusCode.NoContent);
-        await Task4.PayAsync(w.SalesClient, patientC, "1000.00", (lineC.ChargeId, "1000.00"));
+        // Owner decision O46: only the examination fee (كشف) earns commission — 300 of the 1,300 collected.
+        await Task4.PayAsync(w.SalesClient, patientC, "1300.00", (lineC.ChargeId, "1000.00"), (lineC.ConsultationChargeId!.Value, "300.00"));
 
         // D: no arrival was recorded, but the Doctor finalized a Visit — presence by a finalized Visit; paid → eligible.
         var patientD = await Task4.LeadPatientAsync(w.SalesClient);
         var visitD = await Task3.StartVisitAsync(w.DoctorClient, patientD);
         var recordD = (await Task3.AddTreatmentAsync(w.DoctorClient, visitD.Id(), "RootCanal", ["36"])).LastTreatment().GetProperty("recordId").GetGuid();
         await Task3.PriceAsync(w.DoctorClient, recordD, "400.00");
+        var currentD = await Task3.GetVisitAsync(w.DoctorClient, visitD.Id());
+        await Http.JsonAsync(await w.DoctorClient.PutAsync($"/api/doctor/visits/{visitD.Id()}", new { clinicalNotes = (string?)null, consultationFee = "100.00" }, currentD.Version()));
         await Task3.FinalizeAsync(w.DoctorClient, visitD.Id());
-        var chargeD = (await Task4.BalanceAsync(w.SalesClient, patientD)).GetProperty("charges").EnumerateArray().Single().Id();
-        await Task4.PayAsync(w.SalesClient, patientD, "400.00", (chargeD, "400.00"));
+        var chargesD = (await Task4.BalanceAsync(w.SalesClient, patientD)).GetProperty("charges").EnumerateArray().ToList();
+        var chargeD = chargesD.Single(c => c.GetProperty("kind").GetString() == "Treatment").Id();
+        var examD = chargesD.Single(c => c.GetProperty("kind").GetString() == "Consultation").Id();
+        await Task4.PayAsync(w.SalesClient, patientD, "500.00", (chargeD, "400.00"), (examD, "100.00"));
+
+        // F: arrived, treated WITHOUT an examination fee and paid for the treatment — no examination fee, no commission (O46).
+        var patientF = await Task4.LeadPatientAsync(w.SalesClient);
+        var lineF = await Task4.FinalizedLineAsync(fixture, w.DoctorClient, w.SalesClient, patientF, w.Doctor.StaffId, price: "700.00");
+        Assert.Null(lineF.ConsultationChargeId);
+        await Task4.PayAsync(w.SalesClient, patientF, "700.00", (lineF.ChargeId, "700.00"));
 
         // E: arrived (arrival recorded), nothing collected yet.
         var patientE = await Task4.LeadPatientAsync(w.SalesClient);
@@ -558,13 +569,13 @@ public sealed class OperationsWorkspaceTests(ApiFixture fixture)
         var walkIn = await Task4.FinalizedLineAsync(fixture, w.DoctorClient, w.SalesClient, w.Patient.Id, w.Doctor.StaffId, price: "500.00");
         await Task4.PayAsync(w.SalesClient, w.Patient.Id, "500.00", (walkIn.ChargeId, "500.00"));
 
-        // The payroll items: exactly C's and D's collections at the employee's 5% — eligibility gates, it never invents money.
+        // The payroll items: exactly C's and D's EXAMINATION-FEE collections at the employee's 5% — treatment money (C, D, F) earns nothing.
         var draft = await Http.JsonAsync(await w.Manager.PostAsync("/api/manager/payroll/sales/drafts", new { salesEmployeeId = w.Sales.StaffId, month }), HttpStatusCode.Created);
         var payroll = await Http.JsonAsync(await w.Manager.GetAsync($"/api/manager/payroll/sales/{draft.Id()}"));
         var items = payroll.GetProperty("commissionItems").EnumerateArray()
             .Select(i => $"{Task4.M(i.Money("baseAmount"))}@{Task4.M(i.Money("percentage"))}={Task4.M(i.Money("commission"))}").Order(StringComparer.Ordinal).ToList();
-        Assert.Equal(["1000.00@5.00=50.00", "400.00@5.00=20.00"], items);
-        Assert.Equal(70m, payroll.Money("commissionTotal"));
+        Assert.Equal(["100.00@5.00=5.00", "300.00@5.00=15.00"], items);
+        Assert.Equal(20m, payroll.Money("commissionTotal"));
 
         // The Manager's audit says where each one stands.
         var audit = await Http.JsonAsync(await w.Manager.GetAsync("/api/manager/reports/commission-eligibility"));
@@ -574,6 +585,7 @@ public sealed class OperationsWorkspaceTests(ApiFixture fixture)
         Assert.Equal("ArrivedEligible", StateOf(patientC));
         Assert.Equal("ArrivedEligible", StateOf(patientD));
         Assert.Equal("ArrivedNoCollection", StateOf(patientE));
+        Assert.Equal("ArrivedNoCollection", StateOf(patientF)); // treatment money only: nothing commissionable collected
         Assert.DoesNotContain(audit.GetProperty("rows").EnumerateArray(), r => r.Id() == w.Patient.Id); // Walk-In: a total only
         Assert.True(audit.GetProperty("walkInPatients").GetInt32() >= 1);
         await Http.ProblemAsync(await w.SalesClient.GetAsync("/api/manager/reports/commission-eligibility"), HttpStatusCode.Forbidden);
@@ -582,7 +594,7 @@ public sealed class OperationsWorkspaceTests(ApiFixture fixture)
         var today = ClinicToday();
         var report = await Http.JsonAsync(await w.Manager.GetAsync($"/api/manager/reports/sales-performance?from={today:yyyy-MM-dd}&to={today:yyyy-MM-dd}"));
         var mine = report.GetProperty("employees").EnumerateArray().Single(r => r.GetProperty("salesEmployeeId").GetGuid() == w.Sales.StaffId);
-        Assert.Equal(70m, mine.Money("commissionAccrued"));
-        Assert.Equal(1400m, mine.Money("leadSourcedCollected"));
+        Assert.Equal(20m, mine.Money("commissionAccrued"));
+        Assert.Equal(400m, mine.Money("leadSourcedCollected")); // the commission base: examination fees collected (300 + 100)
     }
 }

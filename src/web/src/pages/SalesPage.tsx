@@ -25,14 +25,14 @@ export function SalesPage() {
       <PageHeader title="المبيعات / الاستقبال" lead="موظفو المبيعات / الاستقبال ورواتبهم ونسب العمولة المؤرخة." />
       <ErrorBanner error={loadError ?? error} />
       <CreateSalesForm onCreated={() => void reload()} />
-      <p className="hint">تغيير نسبة العمولة يسري على التحصيلات المستقبلية فقط ولا يعيد حساب أي تحصيل سابق.</p>
+      <p className="hint">العمولة تُحسب على رسوم الكشف المحصلة فقط — لا عمولة على العلاج أو الإجراءات أو الأقساط. تغيير نسبة العمولة يسري على التحصيلات المستقبلية فقط ولا يعيد حساب أي تحصيل سابق.</p>
       <table>
         <thead>
           <tr>
             <th>الاسم الكامل</th>
             <th>اسم المستخدم</th>
             <th>الراتب الأساسي الشهري</th>
-            <th>نسبة العمولة الحالية (%)</th>
+            <th>نسبة العمولة من رسوم الكشف فقط (%)</th>
             <th>الحالة</th>
             <th>إجراءات</th>
           </tr>
@@ -162,7 +162,7 @@ function CreateSalesForm({ onCreated }: { onCreated: () => void }) {
       <Field label="الراتب الأساسي الشهري (ج.م)" field="baseMonthlySalary" error={error}>
         <input value={form.baseMonthlySalary} onChange={(e) => set('baseMonthlySalary')(e.target.value)} inputMode="decimal" required />
       </Field>
-      <Field label="نسبة العمولة (%) — مطلوبة" field="commissionPercentage" error={error}>
+      <Field label="نسبة العمولة من رسوم الكشف فقط (%) — مطلوبة" field="commissionPercentage" error={error}>
         <input value={form.commissionPercentage} onChange={(e) => set('commissionPercentage')(e.target.value)} inputMode="decimal" required />
       </Field>
       <Field label="اسم المستخدم" field="userName" error={error}>

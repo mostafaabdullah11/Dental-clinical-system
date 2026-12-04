@@ -180,6 +180,8 @@ internal sealed class DoctorPayrollService(DbContext db, IPayrollLedgerSource le
 }
 
 /// <summary>
+/// Owner decision O46 (2026-12-04): the commission base is the EXAMINATION FEE (كشف) collected only — the ledger source returns only
+/// allocations to Consultation charges; treatment, installment and opening-balance money never earns commission.
 /// FR-PAYROLL-001..007 / -012: Net = Base + Commission + Bonus − Deductions. One commission item per net allocation of the
 /// employee's Lead-sourced patients in the month, at the rate in force at the collection (snapshotted); Walk-In → none;
 /// allocations at or after the employee's deactivation → none (never transferred); a reversal uses the original's rate.

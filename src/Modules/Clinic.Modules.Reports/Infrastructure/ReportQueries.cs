@@ -79,7 +79,7 @@ public sealed record AttendanceReportRow(
 internal sealed record FinanceFigures(
     decimal BilledCharges, decimal Adjustments, decimal Discounts, decimal DiscountCorrections, decimal Collected, decimal Consultation, decimal GeneralLab,
     decimal FixedLab, decimal ClinicShare, decimal DoctorRecognized, decimal PendingFixed, decimal PendingAll, decimal PatientCredit, decimal Outstanding,
-    decimal Refunds, decimal Reversals, decimal NotAccruedInactive, decimal LegacyCollected)
+    decimal Refunds, decimal Reversals, decimal NotAccruedInactive, decimal LegacyCollected, decimal Settled)
 {
     public decimal Billed => BilledCharges + Adjustments;
 
@@ -123,7 +123,7 @@ internal sealed class ReportQueries(ReportDb db, IClinicSettings settings)
         var sql = $"""
             SELECT
               (SELECT COALESCE(sum(final_price), 0) FROM finance.patient_charges WHERE charge_kind <> 'LegacyBalance' AND {InRange("charged_at")}),
-              (SELECT COALESCE(sum(amount_delta), 0) FROM finance.charge_adjustments WHERE {InRange("created_at")}),
+              (SELECT COALESCE(sum(amount_delta), 0) FROM finance.charge_adjustments WHERE adjustment_kind <> 'Settlement' AND {InRange("created_at")}),
               (SELECT COALESCE(sum(discount_amount), 0) FROM finance.patient_charges WHERE charge_kind <> 'LegacyBalance' AND {InRange("charged_at")}),
               (SELECT COALESCE(-sum(amount_delta), 0) FROM finance.charge_adjustments WHERE adjustment_kind = 'DiscountCorrection' AND {InRange("created_at")}),
               (SELECT COALESCE(sum(amount), 0) FROM finance.payment_allocations WHERE {InRange("allocated_at")}),
@@ -147,14 +147,16 @@ internal sealed class ReportQueries(ReportDb db, IClinicSettings settings)
               (SELECT COALESCE(sum(amount), 0) FROM finance.payments WHERE kind = 'Refund' AND {InRange("paid_at")}),
               (SELECT COALESCE(sum(amount), 0) FROM finance.payments WHERE kind = 'Reversal' AND {InRange("paid_at")}),
               (SELECT COALESCE(sum(a.amount), 0) FROM finance.payment_allocations a
+                 JOIN finance.patient_charges ch ON ch.id = a.charge_id AND ch.charge_kind = 'Consultation'
                  JOIN patients.patient_contacts pc ON pc.patient_id = a.patient_id
                  JOIN staff.sales_employees s ON s.id = pc.original_sales_employee_id
                  WHERE pc.patient_source = 'Lead' AND s.deactivated_at IS NOT NULL AND a.allocated_at >= s.deactivated_at AND {InRange("a.allocated_at")}),
               (SELECT COALESCE(sum(a.amount), 0) FROM finance.payment_allocations a JOIN finance.patient_charges c ON c.id = a.charge_id
-                 WHERE c.charge_kind = 'LegacyBalance' AND {InRange("a.allocated_at")})
+                 WHERE c.charge_kind = 'LegacyBalance' AND {InRange("a.allocated_at")}),
+              (SELECT COALESCE(-sum(amount_delta), 0) FROM finance.charge_adjustments WHERE adjustment_kind = 'Settlement' AND {InRange("created_at")})
             """;
         return await db.SingleAsync(sql, r => new FinanceFigures(r.Money(0), r.Money(1), r.Money(2), r.Money(3), r.Money(4), r.Money(5), r.Money(6),
-            r.Money(7), r.Money(8), r.Money(9), r.Money(10), r.Money(11), r.Money(12), r.Money(13), r.Money(14), r.Money(15), r.Money(16), r.Money(17)), ct, tz, from, to);
+            r.Money(7), r.Money(8), r.Money(9), r.Money(10), r.Money(11), r.Money(12), r.Money(13), r.Money(14), r.Money(15), r.Money(16), r.Money(17), r.Money(18)), ct, tz, from, to);
     }
 
     public async Task<List<AmountByKey>> CashByMethodAsync(DateOnly from, DateOnly to, CancellationToken ct) =>
@@ -256,6 +258,7 @@ internal sealed class ReportQueries(ReportDb db, IClinicSettings settings)
         """;
 
     /// <summary>
+    /// Owner decision O46 (2026-12-04): the commission base is the EXAMINATION FEE (Consultation charge) collected — never treatment money.
     /// FR-REPORT-007 / FR-COMM: commission on collected money (after discount) of Lead-sourced patients at the rate in force at the
     /// collection (a reversal uses the original collection's rate); Walk-In / Direct collections are shown with commission 0;
     /// collections after the employee's deactivation are "not accrued — inactive Sales". Owner decision 2026-11-13: commission is
@@ -271,6 +274,7 @@ internal sealed class ReportQueries(ReportDb db, IClinicSettings settings)
               SELECT a.amount, a.allocated_at, COALESCE(o.allocated_at, a.allocated_at) AS rate_at, pc.patient_source, pc.original_sales_employee_id,
                      pr.first_at, GREATEST(a.allocated_at, pr.first_at) AS earned_at
                 FROM finance.payment_allocations a
+                JOIN finance.patient_charges ch ON ch.id = a.charge_id AND ch.charge_kind = 'Consultation' -- O46: examination fee only
                 LEFT JOIN finance.payment_allocations o ON o.id = a.reverses_allocation_id
                 LEFT JOIN patients.patient_contacts pc ON pc.patient_id = a.patient_id
                 LEFT JOIN presence pr ON pr.patient_id = a.patient_id
@@ -291,6 +295,7 @@ internal sealed class ReportQueries(ReportDb db, IClinicSettings settings)
             r => new SalesPerformanceRow(r.GetGuid(0), r.GetString(1), r.GetBoolean(2), r.Money(3), r.Money(4), r.Money(5), r.Money(6)), ct, tz, from, to);
         var walkIn = await db.SingleAsync($"""
             SELECT COALESCE(sum(a.amount), 0) FROM finance.payment_allocations a
+              JOIN finance.patient_charges ch ON ch.id = a.charge_id AND ch.charge_kind = 'Consultation'
               LEFT JOIN patients.patient_contacts pc ON pc.patient_id = a.patient_id
              WHERE COALESCE(pc.patient_source, 'WalkIn') = 'WalkIn' AND {InRange("a.allocated_at")}
             """, r => r.Money(0), ct, tz, from, to);
@@ -319,7 +324,9 @@ internal sealed class ReportQueries(ReportDb db, IClinicSettings settings)
                   FROM patients.patients p
                   JOIN patients.patient_contacts pc ON pc.patient_id = p.id AND pc.patient_source = 'Lead'
                   LEFT JOIN presence pr ON pr.patient_id = p.id
-                  CROSS JOIN LATERAL (SELECT COALESCE(sum(a.amount), 0) AS amount FROM finance.payment_allocations a WHERE a.patient_id = p.id) col
+                  CROSS JOIN LATERAL (SELECT COALESCE(sum(a.amount), 0) AS amount FROM finance.payment_allocations a
+                                      JOIN finance.patient_charges ch ON ch.id = a.charge_id AND ch.charge_kind = 'Consultation'
+                                     WHERE a.patient_id = p.id) col
                 UNION ALL
                 SELECT 'Lead', l.id, NULL, l.name, l.phone, l.original_sales_employee_id, 'LeadNeverArrived', NULL, 0, l.created_at
                   FROM crm.leads l WHERE l.converted_patient_id IS NULL) x
@@ -335,7 +342,9 @@ internal sealed class ReportQueries(ReportDb db, IClinicSettings settings)
             : await db.QueryAsync($"""
             WITH {PresenceCte}
             SELECT x.state, count(*) FROM (
-                SELECT CASE WHEN pr.first_at IS NOT NULL AND EXISTS (SELECT 1 FROM finance.payment_allocations a WHERE a.patient_id = p.id GROUP BY a.patient_id HAVING sum(a.amount) > 0)
+                SELECT CASE WHEN pr.first_at IS NOT NULL AND EXISTS (SELECT 1 FROM finance.payment_allocations a
+                                            JOIN finance.patient_charges ch ON ch.id = a.charge_id AND ch.charge_kind = 'Consultation'
+                                           WHERE a.patient_id = p.id GROUP BY a.patient_id HAVING sum(a.amount) > 0)
                               THEN 'ArrivedEligible'
                             WHEN pr.first_at IS NOT NULL THEN 'ArrivedNoCollection'
                             WHEN EXISTS (SELECT 1 FROM scheduling.appointments ap WHERE ap.patient_id = p.id AND ap.status IN ('Confirmed', 'NoShow'))
@@ -351,6 +360,7 @@ internal sealed class ReportQueries(ReportDb db, IClinicSettings settings)
         var walkIn = await db.SingleAsync("""
             SELECT (SELECT count(*) FROM patients.patient_contacts WHERE patient_source = 'WalkIn'),
                    (SELECT COALESCE(sum(a.amount), 0) FROM finance.payment_allocations a
+                      JOIN finance.patient_charges ch ON ch.id = a.charge_id AND ch.charge_kind = 'Consultation'
                       LEFT JOIN patients.patient_contacts pc ON pc.patient_id = a.patient_id WHERE COALESCE(pc.patient_source, 'WalkIn') = 'WalkIn')
             """, r => (Count: (int)r.GetInt64(0), Collected: r.Money(1)), ct);
         return new CommissionEligibilityDto(rows, byState, walkIn.Count, walkIn.Collected);

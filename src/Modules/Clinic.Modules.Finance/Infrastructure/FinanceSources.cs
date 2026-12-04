@@ -42,10 +42,14 @@ internal sealed class PayrollLedgerSource(DbContext db) : IPayrollLedgerSource
             : await ForCommissionAsync(await Commissionable().Where(a => patientIds.Contains(a.PatientId) && a.AllocatedAt < before)
                 .OrderBy(a => a.AllocationSeq).ToListAsync(cancellationToken), cancellationToken);
 
-    /// <summary>O45: money collected on an old-sheet opening balance (LegacyBalance) never earns Sales commission, whoever the patient's Sales is.</summary>
+    /// <summary>
+    /// Owner decision O46 (2026-12-04): Sales / Reception commission is earned ONLY on the examination fee (كشف) actually collected —
+    /// allocations to the patient's Consultation charges (and their reversals / refunds, which carry the same charge). Treatment,
+    /// installment and old-sheet opening-balance (LegacyBalance) money never earns commission.
+    /// </summary>
     private IQueryable<PaymentAllocation> Commissionable() =>
         db.Set<PaymentAllocation>().AsNoTracking()
-            .Where(a => !db.Set<PatientCharge>().Any(c => c.Id == a.ChargeId && c.ChargeKind == ChargeKinds.LegacyBalance));
+            .Where(a => db.Set<PatientCharge>().Any(c => c.Id == a.ChargeId && c.ChargeKind == ChargeKinds.Consultation));
 
     private async Task<IReadOnlyList<AllocationForCommission>> ForCommissionAsync(List<PaymentAllocation> rows, CancellationToken cancellationToken)
     {

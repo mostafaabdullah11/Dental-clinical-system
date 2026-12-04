@@ -317,9 +317,21 @@ public sealed class DemoDaysTests(DemoDaysFixture demo) : IClassFixture<DemoDays
             Assert.Equal("ArrivedNoCollection", State(arrived));
         }
 
-        Assert.Equal(("ArrivedEligible", 2150m), (State("01099150002"), Money(byPhone["01099150002"], "collected")));
-        Assert.Equal(("ArrivedEligible", 4000m), (State("01099150017"), Money(byPhone["01099150017"], "collected")));
-        Assert.Equal(("ArrivedEligible", 1900m), (State("01099150018"), Money(byPhone["01099150018"], "collected"))); // net of the refund
+        // Owner decision O46: «collected» is the commission base — the EXAMINATION FEES collected (net of refunds), never treatment money.
+        // 0109915002 paid 2,150 in all, of which the 150 examination fee is the base.
+        Assert.Equal(("ArrivedEligible", 150m), (State("01099150002"), Money(byPhone["01099150002"], "collected")));
+        foreach (var phone in new[] { "01099150002", "01099150017", "01099150018" })
+        {
+            var (exam, all) = (await demo.Database.ScalarAsync<decimal>($"""
+                SELECT COALESCE(sum(a.amount), 0) FROM finance.payment_allocations a JOIN finance.patient_charges c ON c.id = a.charge_id
+                  JOIN patients.patient_contacts pc ON pc.patient_id = a.patient_id WHERE pc.phone = '{phone}' AND c.charge_kind = 'Consultation'
+                """), await demo.Database.ScalarAsync<decimal>($"""
+                SELECT COALESCE(sum(a.amount), 0) FROM finance.payment_allocations a JOIN patients.patient_contacts pc ON pc.patient_id = a.patient_id
+                 WHERE pc.phone = '{phone}'
+                """));
+            Assert.Equal((exam > 0 ? "ArrivedEligible" : "ArrivedNoCollection", exam), (State(phone), Money(byPhone[phone], "collected")));
+            Assert.True(all > exam, phone); // treatment money was collected too, and is not the base
+        }
 
         // Direct / Walk-In patients are never commission rows.
         Assert.False(byPhone.ContainsKey("01099150001"));

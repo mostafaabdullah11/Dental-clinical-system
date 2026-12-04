@@ -2426,6 +2426,54 @@
         }
       }
     },
+    "/api/manager/finance/settlement-preview": {
+      "get": {
+        "tags": [
+          "Clinic.Api"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementPreviewDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/manager/finance/settlements": {
+      "post": {
+        "tags": [
+          "Clinic.Api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettleBalancesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettleBalancesResultDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/manager/orthodontic-cases/{id}/terms": {
       "put": {
         "tags": [
@@ -10118,6 +10166,161 @@
         "properties": {
           "newPassword": {
             "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SettleBalancesRequest": {
+        "required": [
+          "chargeIds",
+          "expectedTotal",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "chargeIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "expectedTotal": {
+            "format": "double"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SettleBalancesResultDto": {
+        "required": [
+          "chargesSettled",
+          "totalSettled"
+        ],
+        "type": "object",
+        "properties": {
+          "chargesSettled": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "totalSettled": {
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SettlementGroupDto": {
+        "required": [
+          "group",
+          "charges",
+          "patients",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "group": {
+            "type": "string"
+          },
+          "charges": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "patients": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "total": {
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SettlementPreviewDto": {
+        "required": [
+          "groups",
+          "items",
+          "orthodonticExcluded",
+          "orthodonticExcludedTotal"
+        ],
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SettlementGroupDto"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SettlementPreviewItemDto"
+            }
+          },
+          "orthodonticExcluded": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "orthodonticExcludedTotal": {
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SettlementPreviewItemDto": {
+        "required": [
+          "chargeId",
+          "group",
+          "kind",
+          "patient",
+          "procedureName",
+          "chargedAt",
+          "outstanding"
+        ],
+        "type": "object",
+        "properties": {
+          "chargeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "group": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "patient": {
+            "$ref": "#/components/schemas/FinancePatientRef"
+          },
+          "procedureName": {
+            "type": "string"
+          },
+          "chargedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "outstanding": {
+            "format": "double"
           }
         },
         "additionalProperties": false

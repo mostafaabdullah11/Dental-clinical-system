@@ -1763,9 +1763,9 @@ namespace Clinic.Persistence.Migrations
 
                     b.ToTable("charge_adjustments", "finance", t =>
                         {
-                            t.HasCheckConstraint("ck_charge_adjustments_delta", "amount_delta <> 0 AND (adjustment_kind <> 'OrthoTermsChange' OR amount_delta > 0)");
+                            t.HasCheckConstraint("ck_charge_adjustments_delta", "amount_delta <> 0 AND (adjustment_kind <> 'OrthoTermsChange' OR amount_delta > 0) AND (adjustment_kind <> 'Settlement' OR amount_delta < 0)");
 
-                            t.HasCheckConstraint("ck_charge_adjustments_kind", "adjustment_kind IN ('DiscountCorrection', 'PriceCorrection', 'OrthoTermsChange')");
+                            t.HasCheckConstraint("ck_charge_adjustments_kind", "adjustment_kind IN ('DiscountCorrection', 'PriceCorrection', 'OrthoTermsChange', 'Settlement')");
                         });
                 });
 
